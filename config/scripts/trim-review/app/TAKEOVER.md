@@ -52,3 +52,37 @@ Round 44, Intel, control and pub once each: only to see how long the user waits 
 out of time. It is an observation, not a verdict.
 
 Round 44 read only the first open: the reader then looked at the wrong terminal. Rounds 45 and 46 repeat it with that repaired.
+
+## The fix: the copy is finished in the background (rounds 101 to 103, faults 111 and 112)
+
+Written before any run. TAKE and TAKE2 are the same commit d7df6c0d918 (main a5a4de425b3 plus the fix) packaged under two version
+numbers, signed with a throwaway certificate, not notarized. OLD is published v1.4.326.
+
+Rounds 101 to 103 on macos-15 and macos-15-intel: control OLD -> OLD, fixup OLD -> TAKE, fixself TAKE -> TAKE2, and each of the three
+beside a load (controlbusy, fixupbusy, fixselfbusy). The load is a terminal that prints without pause on arm64, and two processes that
+use a processor each on Intel, where the app can't start beside such a terminal. After each open without a takeover the app stays open
+until its log says the copy is ready, at most 4 minutes; how long that took is noted.
+
+PASS for a chip needs all of these in all six fixup and fixself kinds and rounds:
+
+- every check of the first section above, in every session;
+- the takeover is done at the first or second open of the new version, in every session, not in 2 of 3;
+- first open after the update: the median time until the running terminal's lines are on screen is at most 2 s above the median of the
+  control with the same load. Three values each, so a smaller difference can't be seen.
+
+The arm64 build waits up to 5 s for the copy at the first open, as today's waits up to 20 s. If that breaks the third rule beside the
+load, the chip is NOT PASSED on that point and the lead decides; the rule is not changed for it.
+
+Faults, edge.mjs, twice on each chip (111, 112), each in a fresh profile with OLD's service and one terminal:
+
+- kill: the app is killed while the staging copy exists. quit: it quits at that moment. twice: a second start 1 s after the first.
+- changed: a file in the finished, unused copy is changed (Intel only: arm64 has already taken over by then). seedbad: a changed copy
+  without a record lies there before the first open. update: the app is replaced by TAKE2 while its copy is being made.
+- full: the profile is on a small disk with 60 MB left.
+
+PASS for a fault: a changed or half-made copy is never taken over or left behind, the shell keeps its PID and variable, the app still
+quits by itself (not required of the app that was replaced while it ran), and once the fault is over the new version has taken over
+within two opens, with every remaining copy passing codesign --verify --strict under its own CDHash and no staging copy left. If the
+moment was missed the fault counts as NOT TESTED on that chip, not as passed.
+
+A fault in the script may be repaired and the session run again, named here.

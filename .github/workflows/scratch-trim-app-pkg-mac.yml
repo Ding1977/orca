@@ -1,4 +1,4 @@
-# SCRATCH, never merged: the Mac app of main plus log lines and the fix for a stuck chat, signed with a throwaway certificate made on the runner, without secrets or publishing
+# SCRATCH, never merged: the Mac app of main plus the fix for the service takeover, under two version numbers, signed with a throwaway certificate made on the runner, without secrets or publishing
 name: Scratch trim app package Mac
 on:
   push:
@@ -7,8 +7,7 @@ on:
 permissions: { contents: read }
 env:
   {
-    REF: 1a02e4e6c343aef056a8580837eadc481736eafa,
-    ORCA_LOCAL_BUILD_VERSION: 1.4.327-adhoc.202612290105,
+    REF: d7df6c0d91819e5e0b65a8f66959afa0ad3471f8,
     CSC_IDENTITY_AUTO_DISCOVERY: 'false',
     ORCA_BACKGROUND_LAUNCH: '1',
     NODE_OPTIONS: --max-old-space-size=4096
@@ -18,16 +17,45 @@ jobs:
     strategy:
       {
         fail-fast: false,
+        max-parallel: 1,
         matrix:
           {
             include:
               [
-                { os: macos-15, arch: arm64, up: ARM64, dir: mac-arm64 }
+                {
+                  os: macos-15-intel,
+                  arch: x64,
+                  up: X64-a,
+                  dir: mac,
+                  version: 1.4.327-adhoc.202612290106
+                },
+                {
+                  os: macos-15-intel,
+                  arch: x64,
+                  up: X64-b,
+                  dir: mac,
+                  version: 1.4.327-adhoc.202612290107
+                },
+                {
+                  os: macos-15,
+                  arch: arm64,
+                  up: ARM64-a,
+                  dir: mac-arm64,
+                  version: 1.4.327-adhoc.202612290106
+                },
+                {
+                  os: macos-15,
+                  arch: arm64,
+                  up: ARM64-b,
+                  dir: mac-arm64,
+                  version: 1.4.327-adhoc.202612290107
+                }
               ]
           }
       }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    env: { ORCA_LOCAL_BUILD_VERSION: '${{ matrix.version }}' }
     steps:
       - uses: actions/checkout@v6
         with: { ref: '${{ env.REF }}', persist-credentials: false }

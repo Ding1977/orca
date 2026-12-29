@@ -5,11 +5,32 @@ on:
     branches: [nwparker/scratch-trim-review]
     paths: [config/scripts/trim-review/app/jobs.json]
 permissions: { contents: read, actions: read }
-env: { PREV: 1.4.324, OLD: 1.4.326, NEW: 1.4.327-adhoc.202612290100, MAIN: 1.4.327-adhoc.202612290101, CHATLOG: 1.4.327-adhoc.202612290102, CHATFIX: 1.4.327-adhoc.202612290105, ORCA_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' }
+env:
+  {
+    PREV: 1.4.324,
+    OLD: 1.4.326,
+    NEW: 1.4.327-adhoc.202612290100,
+    MAIN: 1.4.327-adhoc.202612290101,
+    CHATLOG: 1.4.327-adhoc.202612290102,
+    CHATFIX: 1.4.327-adhoc.202612290105,
+    TAKE: 1.4.327-adhoc.202612290106,
+    TAKE2: 1.4.327-adhoc.202612290107,
+    ORCA_TELEMETRY_DISABLED: '1',
+    DO_NOT_TRACK: '1'
+  }
 jobs:
   plan:
     runs-on: ubuntu-slim
-    outputs: { jobs: '${{ steps.m.outputs.jobs }}', pkg: '${{ steps.m.outputs.pkg }}', main: '${{ steps.m.outputs.main }}', script: '${{ steps.m.outputs.script }}', chatlog: '${{ steps.m.outputs.chatlog }}', chatfix: '${{ steps.m.outputs.chatfix }}' }
+    outputs:
+      {
+        jobs: '${{ steps.m.outputs.jobs }}',
+        pkg: '${{ steps.m.outputs.pkg }}',
+        main: '${{ steps.m.outputs.main }}',
+        script: '${{ steps.m.outputs.script }}',
+        chatlog: '${{ steps.m.outputs.chatlog }}',
+        chatfix: '${{ steps.m.outputs.chatfix }}',
+        take: '${{ steps.m.outputs.take }}'
+      }
     steps:
       - uses: actions/checkout@v6
         with: { sparse-checkout: config/scripts/trim-review/app, persist-credentials: false }
@@ -17,13 +38,18 @@ jobs:
         run: |
           f=config/scripts/trim-review/app/jobs.json
           echo "jobs=$(jq -c .jobs $f)" >> "$GITHUB_OUTPUT"; echo "pkg=$(jq -r .pkgRun $f)" >> "$GITHUB_OUTPUT"
-          echo "main=$(jq -r '.mainRun // ""' $f)" >> "$GITHUB_OUTPUT"; echo "chatlog=$(jq -r '.chatRun // ""' $f)" >> "$GITHUB_OUTPUT"; echo "chatfix=$(jq -r '.fixRun // ""' $f)" >> "$GITHUB_OUTPUT"; echo "script=$(jq -r '.script // "run"' $f)" >> "$GITHUB_OUTPUT"
+          echo "main=$(jq -r '.mainRun // ""' $f)" >> "$GITHUB_OUTPUT"; echo "chatlog=$(jq -r '.chatRun // ""' $f)" >> "$GITHUB_OUTPUT"; echo "chatfix=$(jq -r '.fixRun // ""' $f)" >> "$GITHUB_OUTPUT"; echo "take=$(jq -r '.takeRun // ""' $f)" >> "$GITHUB_OUTPUT"; echo "script=$(jq -r '.script // "run"' $f)" >> "$GITHUB_OUTPUT"
   up:
     needs: plan
-    strategy: { fail-fast: false, matrix: { job: '${{ fromJSON(needs.plan.outputs.jobs) }}' } }
-    name: ${{ matrix.job.os }} ${{ matrix.job.rounds }}
+    strategy:
+      {
+        fail-fast: false,
+        max-parallel: 2,
+        matrix: { job: '${{ fromJSON(needs.plan.outputs.jobs) }}' }
+      }
+    name: ${{ matrix.job.os }} ${{ matrix.job.script }} ${{ matrix.job.rounds }}
     runs-on: ${{ matrix.job.os }}
-    timeout-minutes: 240
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v6
         with: { sparse-checkout: config/scripts/trim-review/app, persist-credentials: false }
@@ -31,7 +57,15 @@ jobs:
         with: { node-version: 24, package-manager-cache: false }
       - name: Fetch both versions
         shell: bash
-        env: { GH_TOKEN: '${{ github.token }}', PKG: '${{ needs.plan.outputs.pkg }}', PKGMAIN: '${{ needs.plan.outputs.main }}', PKGCHAT: '${{ needs.plan.outputs.chatlog }}', PKGFIX: '${{ needs.plan.outputs.chatfix }}' }
+        env:
+          {
+            GH_TOKEN: '${{ github.token }}',
+            PKG: '${{ needs.plan.outputs.pkg }}',
+            PKGMAIN: '${{ needs.plan.outputs.main }}',
+            PKGCHAT: '${{ needs.plan.outputs.chatlog }}',
+            PKGFIX: '${{ needs.plan.outputs.chatfix }}',
+            PKGTAKE: '${{ needs.plan.outputs.take }}'
+          }
         run: |
           set -euo pipefail
           if [ "$RUNNER_OS" = Windows ]; then L=/c/lb; echo 'LAB=C:\lb' >> "$GITHUB_ENV"; echo 'OUT=C:\lb\out' >> "$GITHUB_ENV"; else L=/tmp/lb; echo "LAB=$L" >> "$GITHUB_ENV"; echo "OUT=$L/out" >> "$GITHUB_ENV"; fi
@@ -48,6 +82,7 @@ jobs:
           if [ -n "$PKGMAIN" ]; then gh run download "$PKGMAIN" -R $R -n "app-$RUNNER_OS-$RUNNER_ARCH" -D $L/dl/$MAIN; ditto -x -k $L/dl/$MAIN/app.zip $L/dl/$MAIN; fi
           if [ -n "$PKGCHAT" ]; then gh run download "$PKGCHAT" -R $R -n "app-$RUNNER_OS-$RUNNER_ARCH" -D $L/dl/$CHATLOG; ditto -x -k $L/dl/$CHATLOG/app.zip $L/dl/$CHATLOG; fi
           if [ -n "$PKGFIX" ]; then gh run download "$PKGFIX" -R $R -n "app-$RUNNER_OS-$RUNNER_ARCH" -D $L/dl/$CHATFIX; ditto -x -k $L/dl/$CHATFIX/app.zip $L/dl/$CHATFIX; fi
+          if [ -n "$PKGTAKE" ]; then for p in a:$TAKE b:$TAKE2; do v=${p#*:}; gh run download "$PKGTAKE" -R $R -n "app-$RUNNER_OS-$RUNNER_ARCH-${p%%:*}" -D $L/dl/$v; ditto -x -k $L/dl/$v/app.zip $L/dl/$v; done; fi
           (cd $L/dl; for f in */*.{exe,zip,deb}; do [ -f "$f" ] && openssl dgst -sha256 "$f" || true; done) | tee $L/out/sums.txt
           cp -r config/scripts/trim-review/app/* $L/tool/; cd $L/tool; npm init -y > /dev/null; npm pkg set type=module; npm install --no-audit --no-fund --silent playwright@1.66.1
           # Each profile has a fixed copy of the public policy.
@@ -61,7 +96,13 @@ jobs:
           (Xvfb :99 -screen 0 1600x1000x24 > /dev/null 2>&1 &); sleep 2; (DISPLAY=:99 openbox > /dev/null 2>&1 &); echo DISPLAY=:99 >> "$GITHUB_ENV"
       - name: Run
         shell: bash
-        env: { ROUNDS: '${{ matrix.job.rounds }}', KINDS: '${{ matrix.job.kinds }}', SCRIPT: '${{ needs.plan.outputs.script }}', SEED: '${{ matrix.job.seed }}' }
+        env:
+          {
+            ROUNDS: '${{ matrix.job.rounds }}',
+            KINDS: '${{ matrix.job.kinds }}',
+            SCRIPT: '${{ matrix.job.script || needs.plan.outputs.script }}',
+            SEED: '${{ matrix.job.seed }}'
+          }
         run: |
           cd "$LAB/tool"
           for r in $ROUNDS; do
@@ -71,4 +112,9 @@ jobs:
           if [ $SCRIPT = run ]; then node judge.mjs "$OUT"; elif [ $SCRIPT = takeover ]; then node judge-takeover.mjs "$OUT"; fi
       - if: always()
         uses: actions/upload-artifact@v7
-        with: { name: 'app-up-${{ matrix.job.os }}-${{ strategy.job-index }}', path: "${{ runner.os == 'Windows' && 'C:\\lb\\out' || '/tmp/lb/out' }}", retention-days: 14 }
+        with:
+          {
+            name: 'app-up-${{ matrix.job.os }}-${{ strategy.job-index }}',
+            path: "${{ runner.os == 'Windows' && 'C:\\lb\\out' || '/tmp/lb/out' }}",
+            retention-days: 14
+          }

@@ -7,7 +7,20 @@ const all = process.argv.slice(2).flatMap((d) =>
     .filter((f) => /(^|[\\/])[1-9]\d*-t-\w+\.json$/.test(f))
     .map((f) => JSON.parse(fs.readFileSync(join(d, f), 'utf8')))
 )
-const KINDS = ['control', 'upgrade', 'reverse', 'main', 'mainrev', 'pub', 'pubbusy']
+const KINDS = [
+  'control',
+  'upgrade',
+  'reverse',
+  'main',
+  'mainrev',
+  'pub',
+  'pubbusy',
+  'controlbusy',
+  'fixup',
+  'fixupbusy',
+  'fixself',
+  'fixselfbusy'
+]
 const tally = (a) => a.reduce((m, x) => ((m[x] = (m[x] ?? 0) + 1), m), {})
 for (const os of [...new Set(all.map((r) => r.os))].sort()) {
   const of = (k) => all.filter((r) => r.os === os && r.kind === k).sort((a, b) => a.round - b.round)
@@ -26,11 +39,16 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
   console.log(`\n== ${os}; left after control ${JSON.stringify(most)}`)
   for (const k of KINDS) {
     const s = of(k)
-    if (!s.length && (/^(main|pub)/.test(k) || of('pub').length)) {
+    if (
+      !s.length &&
+      (/^(main|pub|fix|controlbusy)/.test(k) || of('pub').length || of('fixup').length)
+    ) {
       continue
     }
     const took = s.filter((r) => r.notes.took).length
-    console.log(`${k}: ${s.length} sessions, steps ${s.flatMap((r) => r.steps).filter((x) => x.ok).length} of ${s.flatMap((r) => r.steps).length}, took over in ${took}`)
+    console.log(
+      `${k}: ${s.length} sessions, steps ${s.flatMap((r) => r.steps).filter((x) => x.ok).length} of ${s.flatMap((r) => r.steps).length}, took over in ${took}`
+    )
     const found = []
     for (const r of s) {
       const n = r.notes
@@ -41,12 +59,19 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
         found.push(`round ${r.round} ${x.name}: ${x.error.slice(0, 400)}`)
       }
       const more = Object.entries(tally(n.left ?? [])).filter(([p, v]) => v > (most[p] ?? 0))
-      if (more.length && k !== 'control') {
+      if (more.length && !k.startsWith('control')) {
         found.push(`round ${r.round} leaves ${JSON.stringify(more)}`)
       }
       for (const e of n.opens) {
         console.log(
-          `  round ${r.round} open ${e.i}: ${e.before?.app} ${e.before?.pid} -> ${e.after?.map((d) => `${d.app} ${d.pid}`)}; ${e.said?.took ?? `kept: ${e.said?.kept.join(' | ') || '-'}`}; fallback ${e.said?.fallback.join() || '-'}; ready ${e.ready} ms, lines on screen ${e.drawn} ms; missing/repeated ${Object.entries(e.lines ?? {}).map(([w, l]) => `${w} ${l.missing}/${l.repeated}${l.covers ? '' : ' (not back to the quit)'}`).join(', ')}`
+          `  round ${r.round} open ${e.i}: ${e.before?.app} ${e.before?.pid} -> ${e.after?.map((d) => `${d.app} ${d.pid}`)}; ${e.said?.took ?? `kept: ${e.said?.kept.join(' | ') || '-'}`}; fallback ${e.said?.fallback.join() || '-'}; ready ${e.ready} ms, lines on screen ${e.drawn} ms; missing/repeated ${Object.entries(
+            e.lines ?? {}
+          )
+            .map(
+              ([w, l]) =>
+                `${w} ${l.missing}/${l.repeated}${l.covers ? '' : ' (not back to the quit)'}`
+            )
+            .join(', ')}`
         )
       }
       if (n.alone) {
@@ -55,7 +80,9 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
       if (n.opens[0]?.seed) {
         console.log(`    prepared beforehand, ms ${JSON.stringify(n.opens[0].seed)}`)
       }
-      console.log(`    first start: fallback ${n.first?.fallback?.join() || '-'}; service ${n.service1?.map((x) => x.cmd.slice(0, 110))}`)
+      console.log(
+        `    first start: fallback ${n.first?.fallback?.join() || '-'}; service ${n.service1?.map((x) => x.cmd.slice(0, 110))}`
+      )
     }
     found.forEach((f) => console.log(`  FAIL ${f}`))
     failedAt[k] = found
@@ -67,26 +94,57 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
       if (took < 2) {
         unproven.push(`${k} took over in ${took} of ${s.length}`)
       }
+    } else if (k.startsWith('fix')) {
+      block.push(...found.map((f) => `${k} ${f}`))
+      for (const r of s) {
+        if (!(r.notes.tookAt <= 2 && r.notes.tookAt)) {
+          block.push(`${k} round ${r.round} took over at open ${r.notes.tookAt}`)
+        }
+      }
+      // The first open after an update against an open with nothing to take over, same load.
+      const base = of(k.endsWith('busy') ? 'controlbusy' : 'control')
+      const mid = (a) => a.toSorted((x, y) => x - y)[Math.floor(a.length / 2)]
+      const drawn = (a) =>
+        a.map((r) => r.notes.opens[0]?.drawn).map((x) => (typeof x === 'number' ? x : Infinity))
+      const [mine, plain] = [drawn(s), drawn(base)]
+      console.log(
+        `  first open, lines on screen ms: ${mine} against ${plain} with nothing to take over; copy ready by ${s.map((r) => r.notes.opens[0]?.copyReadyBy ?? '-')}`
+      )
+      if (!(mid(mine) <= mid(plain) + 2000)) {
+        block.push(`${k} first open is slower: median ${mid(mine)} against ${mid(plain)} ms`)
+      }
     } else if (found.length) {
       also.push(`${k}: ${found.length}`)
     }
   }
   const h = Object.values(hashes).map((x) => [...x])
-  if (h.some((x) => x.length !== 1) || new Set(h.flat()).size !== h.length) {
+  // TAKE and TAKE2 are one commit; there each open proved its version instead.
+  if (
+    (!of('fixup').length && h.some((x) => x.length !== 1)) ||
+    (!of('fixup').length && new Set(h.flat()).size !== h.length)
+  ) {
     block.push(`the runtime hashes do not prove which build ran ${JSON.stringify(h)}`)
   }
   // Counted apart: starts of each build that had to prepare a new copy, and how many ran out of time.
   const late = {}
   for (const r of all.filter((x) => x.os === os)) {
-    for (const e of [{ said: r.notes.first, v: r.notes.first && r.notes.daemons1?.[0]?.app }, ...r.notes.opens.map((x) => ({ ...x, v: r.notes.second }))]) {
+    for (const e of [
+      { said: r.notes.first, v: r.notes.first && r.notes.daemons1?.[0]?.app },
+      ...r.notes.opens.map((x) => ({ ...x, v: r.notes.second }))
+    ]) {
       const c = (late[`${e.v} ${e.i ? `open ${e.i}` : 'first start'}`] ??= [0, 0])
       c[1]++
-      c[0] += e.said?.fallback?.includes('deadline') || e.said?.kept?.some((x) => /deadline/.test(x)) ? 1 : 0
+      c[0] +=
+        e.said?.fallback?.includes('deadline') || e.said?.kept?.some((x) => /deadline/.test(x))
+          ? 1
+          : 0
     }
   }
   console.log(`preparation timed out, of starts: ${JSON.stringify(late)}`)
   if (also.length) {
     console.log(`failures without the PRs: ${also.join('; ')}`)
   }
-  console.log(`VERDICT ${os}: ${block.length ? `NOT PASSED\n  ${block.join('\n  ')}` : unproven.length ? `NOT PROVEN\n  ${unproven.join('\n  ')}` : 'PASS'}`)
+  console.log(
+    `VERDICT ${os}: ${block.length ? `NOT PASSED\n  ${block.join('\n  ')}` : unproven.length ? `NOT PROVEN\n  ${unproven.join('\n  ')}` : 'PASS'}`
+  )
 }

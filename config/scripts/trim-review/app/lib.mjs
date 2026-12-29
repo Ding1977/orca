@@ -85,13 +85,13 @@ export const kill = (pid) => {
   if (!Number.isInteger(pid) || pid < 100) {
     return
   }
-  WIN
-    ? sh('taskkill', ['/F', '/PID', String(pid)])
-    : (() => {
-        try {
-          process.kill(pid, 'SIGKILL')
-        } catch {}
-      })()
+  if (WIN) {
+    sh('taskkill', ['/F', '/PID', String(pid)])
+    return
+  }
+  try {
+    process.kill(pid, 'SIGKILL')
+  } catch {}
 }
 /** Puts one version in place the way a user's update does; the app is closed, the terminal service is not. */
 export const install = (v) => {
@@ -129,7 +129,9 @@ export const isOurs = (p, ud) =>
 export const nameOf = (p) => {
   const c = p.cmd ?? p.exe ?? '',
     q = /^(?:"([^"]+)"|(.*?\.exe)|(\S+))/i.exec(c)
-  const inner = /--orca-internal-child (\S+)|([\w-]+-entry)\.js|--type=([\w-]+)|(claude-stub)/.exec(c)
+  const inner = /--orca-internal-child (\S+)|([\w-]+-entry)\.js|--type=([\w-]+)|(claude-stub)/.exec(
+    c
+  )
   return [(q?.[1] ?? q?.[2] ?? q?.[3] ?? '').split(/[\\/]/).at(-1), inner?.slice(1).find(Boolean)]
     .filter(Boolean)
     .join(' ')
@@ -259,6 +261,7 @@ export class Orca {
       !Object.keys(env).some((k) => k === 'ORCA_USER_DATA' || k === 'ORCA_USER_DATA_PATH'),
       'environment is not clean'
     )
+    this.env = env
     this.openedAt = Date.now()
     this.app = await electron.launch({
       executablePath: EXE,
@@ -353,7 +356,9 @@ export class Orca {
       })
     })
     if (!r.ok) {
-      throw Object.assign(new Error(`${method} ${j(r.error, 500)}`), { full: JSON.stringify(r.error) })
+      throw Object.assign(new Error(`${method} ${j(r.error, 500)}`), {
+        full: JSON.stringify(r.error)
+      })
     }
     return r.result
   }
