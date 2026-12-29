@@ -6,6 +6,7 @@ import {
   unroutedProviderRelayRunLiveness,
   type ProviderRelayRunRecord
 } from '../../../provider-relay/app-provider-relays'
+import { traceKeptRetry } from '../../../provider-relay/kept-retry-trace'
 import { keptProviderRelay } from '../../../provider-relay/provider-relay-launch-inventory'
 import { watchProviderRelayInstance } from '../../../provider-relay/provider-relay-instance-signals'
 import { onWslDistroGateNote } from '../../../wsl/discovery/wsl-background-distro-gate'
@@ -122,6 +123,14 @@ export class StructuredAgentSessionKeptOpens {
     const since = this.reattaches.openedSince(session)
     const waits = providerRelayRunUnknown(sessionId) || (failed && !!keptProviderRelay(sessionId))
     const instance = waits ? this.instanceOf(sessionId) : null
+    traceKeptRetry('waits', {
+      id: sessionId,
+      failed,
+      waits,
+      hasInstance: instance !== null,
+      unknown: providerRelayRunUnknown(sessionId),
+      listed: !!keptProviderRelay(sessionId)
+    })
     if (!instance || this.disposed) {
       return false
     }
@@ -318,7 +327,9 @@ export class StructuredAgentSessionKeptOpens {
         if (retry.reattaching.has(session)) {
           return
         }
+        const askedAt = Date.now()
         const verdict = await providerRelayRunLiveness(record, { fresh: true })
+        traceKeptRetry('asked', { id, attempt: retry.attempt, verdict, ms: Date.now() - askedAt })
         if (verdict === 'gone') {
           await this.settleSerialized(id)
         } else if (verdict === 'kept') {
@@ -351,6 +362,7 @@ export class StructuredAgentSessionKeptOpens {
   }
 
   private release(sessionId: string): void {
+    traceKeptRetry('released', { id: sessionId, waited: this.waitingOn.has(sessionId) })
     const session = this.input.sessions.get(sessionId)
     if (session) {
       this.opened.delete(session)
