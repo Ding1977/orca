@@ -261,7 +261,7 @@ describe('provider relay exit and inherited pipe lifetime', () => {
       const { relayId } = spawned
 
       // Buffer a line while detached so the next attach has a replay to perform.
-      stdout.write('replayed-line\n')
+      stdout.write(`replayed-line${'x'.repeat(64 * 1024)}\n`)
       await new Promise<void>((resolve) => setImmediate(resolve))
 
       const slowSocket = new PassThrough()

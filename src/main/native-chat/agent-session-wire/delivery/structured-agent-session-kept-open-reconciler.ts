@@ -37,6 +37,8 @@ export type StructuredAgentSessionKeptOpensInput = {
 const RETRY_FIRST_MS = 2_000
 /** The backoff ceiling. Attempts have no cap, so a chat left open and waiting is never given up on. */
 const RETRY_MAX_MS = 5 * 60_000
+/** The ceiling while its start answers but a busy stream times the reattach out. */
+const RETRY_KEPT_MAX_MS = 15_000
 
 /** One daemon start's open waiting chats and its retry: due, or running. */
 type InstanceRetry = {
@@ -47,6 +49,8 @@ type InstanceRetry = {
   dueAt: number | null
   attempt: number
   lastStartedAt: number
+  /** Its last ask found an agent still to reattach. */
+  kept: boolean
   /** Its start said hello again while an ask ran: ask once more when that one ends. */
   woken: boolean
   unwatch: () => void
@@ -139,6 +143,7 @@ export class StructuredAgentSessionKeptOpens {
         dueAt: Date.now() + RETRY_FIRST_MS,
         attempt: 1,
         lastStartedAt: 0,
+        kept: false,
         woken: false,
         unwatch: () => {}
       }
@@ -254,6 +259,7 @@ export class StructuredAgentSessionKeptOpens {
       }
       retry.dueAt = null
       retry.lastStartedAt = now
+      retry.kept = false
       void this.retry(instance, retry)
         .catch((error: unknown) =>
           this.warn('settling a chat whose agent turned out not kept failed', instance, error)
@@ -277,7 +283,11 @@ export class StructuredAgentSessionKeptOpens {
     } else {
       retry.attempt += 1
       const backoffMs = RETRY_FIRST_MS * 2 ** (retry.attempt - 1)
-      retry.dueAt = backoffMs < RETRY_MAX_MS ? Date.now() + backoffMs : this.nextCeilingTick()
+      retry.dueAt = retry.kept
+        ? Date.now() + Math.min(backoffMs, RETRY_KEPT_MAX_MS)
+        : backoffMs < RETRY_MAX_MS
+          ? Date.now() + backoffMs
+          : this.nextCeilingTick()
     }
     this.arm(retry.dueAt)
   }
@@ -314,6 +324,7 @@ export class StructuredAgentSessionKeptOpens {
           return
         }
         if (retry.reattaching.has(session)) {
+          retry.kept = true
           return
         }
         const askedAt = Date.now()
@@ -322,6 +333,7 @@ export class StructuredAgentSessionKeptOpens {
         if (verdict === 'gone') {
           await this.settleSerialized(id)
         } else if (verdict === 'kept') {
+          retry.kept = true
           void this.reattach(id, session, instance, retry)
           return
         }
