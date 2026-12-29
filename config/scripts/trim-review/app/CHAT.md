@@ -51,3 +51,5 @@ reattach timed out in round 77 and one in round 79 (the first retry worked in bo
 Second fix (4903bed1a69a4c554ece469657b5aba578de7b8f, version ...0104): the wait now also ends when the chat's own data has left the
 stream. chatfix again, rounds 81 to 89, same session and same rule, written before the run. The app's part didn't change, so chatmix
 isn't repeated.
+
+Read: rounds 81 to 89 (52622534630). chatfix: PASS. No chat stuck, no reattach timed out, every step passed in all 9 sessions.
