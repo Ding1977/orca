@@ -203,7 +203,12 @@ describe('provider relay pending requests', () => {
     const big = 'z'.repeat(3 * 1024 * 1024)
     stdout.write(`{"type":"control_request","request_id":"p","request":{"input":"${big}"}}\n`)
     await vi.waitFor(() => expect(relay.info().pendingCount).toBe(1))
-    const slow = new PassThrough()
+    const slow = new PassThrough({
+      // Never completes a write, like a full socket.
+      transform(chunk) {
+        this.push(chunk)
+      }
+    })
     Object.defineProperty(slow, 'writableNeedDrain', { value: true })
     let slowWrites = 0
     slow.on('data', () => slowWrites++)
