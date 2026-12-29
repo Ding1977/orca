@@ -17,3 +17,10 @@ What the log can prove, for each stuck chat, decided before any run:
 - anything else is reported as it is, without a cause.
 
 Rounds 51 to 58 flood, 51 to 54 calm. Round 0 tries the script. Nothing is left out.
+
+Read: rounds 51 to 54 (52585019792). No chat got stuck: flood 0 of 4, calm 0 of 4. In 2 of 4 flood sessions the first reattach timed out
+after 10 s and the first retry worked. In rounds 53 and 54 calm the script waited on, because it expected 297 steps and the agent made
+296; both chats were done at 50 and 52 s. It now waits until no step is added for 10 s.
+
+Rounds 55 to 58 run flood as planned, and also "storm": the same with three terminals that print without pause, because the stuck
+sessions of the app test had more running than these. Storm says how the retries end when they keep failing, not how often users see it.

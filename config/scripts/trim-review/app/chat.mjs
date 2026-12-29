@@ -18,11 +18,12 @@ async function session(kind) {
     r = { id, kind, states: [] },
     o = new Orca(L.newProfile(id))
   const steps = () => text(join(o.x, 'stub.jsonl.count')).split('\n').filter(Boolean).length
-  const run = async (name) => {
+  const run = async (name, dir = o.x) => {
+    fs.mkdirSync(dir, { recursive: true })
     const { terminal } = await o.rpc('terminal.create', { worktree: `id:${o.wt}`, title: name, focus: true, presentation: 'focused' }, 60000)
     await sleep(1500)
-    await o.rpc('terminal.send', { terminal: terminal.handle, text: `"${process.execPath}" "${gen}" ${name} "${o.x}"`, enter: true })
-    await until(`${name} writes`, () => +text(join(o.x, `${name}.at`)) > 40, 60000)
+    await o.rpc('terminal.send', { terminal: terminal.handle, text: `"${process.execPath}" "${gen}" ${name} "${dir}"`, enter: true })
+    await until(`${name} writes`, () => +text(join(dir, `${name}.at`)) > 40, 60000)
   }
   const chat = async (prompt) => {
     const known = new Set(((await o.rpc('agent.list', {})).agents ?? []).map((a) => a.orcaSessionId))
@@ -48,8 +49,12 @@ async function session(kind) {
     await sleep(3000)
     r.first = await chat(`hello from ${id}`)
     await until('its first answer', async () => j(await read(r.first), 1e6).includes('Stub reply.'), 90000, 700)
-    for (const k of ['paced', ...(kind === 'flood' ? ['flood'] : []), 'heavy']) {
+    for (const k of ['paced', ...(kind === 'calm' ? [] : ['flood']), 'heavy']) {
       await run(k)
+    }
+    if (kind === 'storm') {
+      await run('flood', join(o.x, 'two'))
+      await run('flood', join(o.x, 'three'))
     }
     await sleep(4000)
     r.second = await chat(`count-up for ${id}`)
@@ -63,14 +68,22 @@ async function session(kind) {
     r.openedAt = o.openedAt
     r.ready = o.readyMs
     const at = () => Math.round((Date.now() - o.openedAt) / 1000)
+    let last = 0,
+      since = 0
     const watch = async (end, tag = '') => {
       while (at() < end) {
         const s = [(await read(r.second)).state ?? '-', ((await o.rpc('agent.list', {})).agents ?? []).find((a) => a.orcaSessionId === r.second)?.state ?? '-', (await read(r.first)).state ?? '-', steps()]
         if (j(r.states.at(-1)?.slice(1)) !== j(s)) {
           r.states.push([at(), ...s])
         }
-        if (s[0] !== 'working' && s[1] !== 'working' && s[3] >= 297) {
-          r[`${tag}doneAt`] = at()
+        // The number of steps differs by a few, so the turn is over once none was added for 10 s.
+        if (s[3] !== last) {
+          last = s[3]
+          since = at()
+        }
+        r.stepsEnd = since
+        if (s[0] !== 'working' && s[1] !== 'working' && at() - since >= 10) {
+          r[`${tag}doneAt`] = r.states.findLast((x, i) => i === 0 || r.states[i - 1][1] === 'working' || r.states[i - 1][2] === 'working')[0]
           return true
         }
         await sleep(2000)
@@ -78,7 +91,10 @@ async function session(kind) {
       return false
     }
     if (!(await watch(360))) {
-      fs.writeFileSync(join(o.x, 'flood.stop'), '')
+      for (const d of ['.', 'two', 'three']) {
+        fs.mkdirSync(join(o.x, d), { recursive: true })
+        fs.writeFileSync(join(o.x, d, 'flood.stop'), '')
+      }
       r.floodStoppedAt = at()
       if (!(await watch(at() + 60, 'afterFlood'))) {
         await o.rpc('agent.send', { id: r.second, text: 'after the switch' }, 60000).catch((e) => (r.sendError = e.message))
