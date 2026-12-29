@@ -44,3 +44,10 @@ every 15 s at most while the service still has the agent. Same session as before
 - chatmix, rounds 71 to 79, the build without the fix updated to it while the old service stays. The app's part alone can't end the
   wait beside such a terminal. PASS: no chat is given up: either it attaches within the 180 s, or the retries go on, at most 30 s
   apart, and it attaches within 30 s after that terminal stopped.
+
+Read: rounds 71 to 79 (52605884026). No chat got stuck and every step passed in all 18 sessions. chatmix: PASS. chatfix: NOT PASSED: one
+reattach timed out in round 77 and one in round 79 (the first retry worked in both). A replay over 64 KB still waited for one full drain.
+
+Second fix (4903bed1a69a4c554ece469657b5aba578de7b8f, version ...0104): the wait now also ends when the chat's own data has left the
+stream. chatfix again, rounds 81 to 89, same session and same rule, written before the run. The app's part didn't change, so chatmix
+isn't repeated.
