@@ -13,7 +13,7 @@ import {
   getDaemonSocketPath,
   getDaemonTokenPath
 } from '../../launch/daemon-spawner'
-import * as macBundle from './macos-daemon-bundle'
+import * as materialization from './macos-daemon-bundle-materialization'
 import * as jitCopy from './macos-daemon-jit-copy'
 import * as launchJob from './macos-daemon-launch-job'
 import { launchMacDaemonFromStableBundle } from './macos-stable-daemon-launch'
@@ -84,7 +84,7 @@ describe('on macOS', () => {
       directory = await mkdtemp(join(tmpdir(), 'orca-launchd-'))
       installFakeAppEnvironment({ isPackaged: () => true })
       vi.spyOn(console, 'warn').mockImplementation(() => {})
-      vi.spyOn(macBundle, 'materializeMacDaemonBundle').mockResolvedValue({
+      vi.spyOn(materialization, 'materializeMacDaemonBundle').mockResolvedValue({
         runtime: 'node',
         directory,
         execPath: join(directory, 'host'),
@@ -145,7 +145,7 @@ describe('on macOS', () => {
         requiredPath: directory,
         entryArgs: ['bun-jit']
       })
-      vi.spyOn(macBundle, 'materializeMacDaemonBundle').mockResolvedValue({
+      vi.spyOn(materialization, 'materializeMacDaemonBundle').mockResolvedValue({
         runtime: 'node',
         directory,
         execPath: join(directory, 'host'),

@@ -22,6 +22,8 @@ import type { DaemonProcessHandle } from '../../launch/daemon-spawner'
 import { removeBunDaemonRun } from '../../launch/bun-daemon-run-record'
 import { DAEMON_SHUTDOWN_TIMEOUT_MS } from '../../launch/daemon-shutdown-deadline'
 import * as macBundle from './macos-daemon-bundle'
+import { materializeMacDaemonBundle } from './macos-daemon-bundle-materialization'
+import { isMacTakeoverCopyReady } from './macos-daemon-bundle-preparation'
 import * as bundleRetire from './macos-daemon-bundle-retirement'
 import * as jobState from './macos-daemon-job-state'
 import { readMacDaemonRecoveryJob } from './macos-retired-daemon-jobs'
@@ -90,6 +92,18 @@ export async function launchMacDaemonJob(
     console.warn(`[daemon] macOS Bun terminal host failed reason=${reason}; using Node`, error)
     return { kind: 'fallback', reason }
   }
+  const root = macBundle.getMacDaemonBundleRoot(options.userDataPath)
+  // The running service goes on until a start finds the copy ready, so terminals never wait for its check.
+  if (options.stagedMacHandover && !isBun && !(await isMacTakeoverCopyReady(root, signal))) {
+    signal?.throwIfAborted()
+    if (options.trace) {
+      options.trace.nodeCopy = 'unfinished'
+    }
+    const notReady = new Error(
+      'The terminal host copy is not checked yet; trying at the next start'
+    )
+    return fallBackToFork('deadline', notReady, deadlineMs)
+  }
   let labelSuffix = options.macLaunchdLabelSuffix
   if (options.stagedMacHandover) {
     const picked = await jobState.pickStagedMacDaemonLabelSuffix(
@@ -124,7 +138,6 @@ export async function launchMacDaemonJob(
   const remainingMs = prepareByMs - Date.now()
   const timeoutSignal = remainingMs > 0 ? AbortSignal.timeout(remainingMs) : AbortSignal.abort()
   const prepareSignal = signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal
-  const root = macBundle.getMacDaemonBundleRoot(options.userDataPath)
   const prepareFailure = () => (timeoutSignal.aborted ? 'deadline' : 'prepare-failed')
   let bundle: macBundle.MacDaemonBundle
   const nodeTrace = isBun ? undefined : options.trace
@@ -133,8 +146,7 @@ export async function launchMacDaemonJob(
   }
   try {
     bundle =
-      bunBundle ??
-      (await macBundle.materializeMacDaemonBundle(root, prepareSignal, options.entryFileName))
+      bunBundle ?? (await materializeMacDaemonBundle(root, prepareSignal, options.entryFileName))
     if (nodeTrace) {
       nodeTrace.nodeCopy = bundle.reused ? 'ready' : 'made'
     }

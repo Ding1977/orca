@@ -8,9 +8,9 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import {
   describeMacDaemonCopy,
-  getMacDaemonBundleRoot,
-  materializeMacDaemonBundle
+  getMacDaemonBundleRoot
 } from '../../../../src/main/daemon/executable-host/macos/macos-daemon-bundle'
+import { materializeMacDaemonBundle } from '../../../../src/main/daemon/executable-host/macos/macos-daemon-bundle-materialization'
 import {
   findReadyMacDaemonJitCopy,
   listReadyMacDaemonJitCopies,

@@ -1,12 +1,9 @@
 import { constants } from 'node:fs'
-import { access, mkdir, mkdtemp, realpath, rename, stat } from 'node:fs/promises'
+import { access, realpath, rename, stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { runProcess } from '@orca/process-host'
-import { cloneMacTree } from '../../../filesystem/macos-tree-clone'
-import { rm } from '../../../filesystem/asar-transparent-fs'
 import { buildOrcaInternalChildArgs } from '../../../../shared/runtime/orcad-internal-child'
 import { DAEMON_V8_FLAGS } from '../../launch/daemon-launched-child-spawn'
-import { ensurePrivateDirAsync } from '../../endpoint/publication/daemon-private-file-modes'
 import { inspectMacProcessCodeIdentity } from './daemon-mac-code-identity'
 import { withMacBundlePublishLock } from './macos-bundle-publish-lock'
 
@@ -29,7 +26,7 @@ export type MacDaemonBundle = {
   reused?: true
 }
 
-type DaemonEntryFileName = 'daemon-entry.js' | 'daemon-relay-entry.js'
+export type DaemonEntryFileName = 'daemon-entry.js' | 'daemon-relay-entry.js'
 
 /** Keep signed copies outside paths replaced by the updater. */
 export function getMacDaemonBundleRoot(userDataPath: string): string {
@@ -70,6 +67,10 @@ export function describeMacDaemonCopy(
 // A version can have two helpers, so a collection keeping one must not delete the other mid-launch.
 const claimedCopies = new Set<string>()
 
+export function claimMacDaemonCopy(directory: string): void {
+  claimedCopies.add(directory)
+}
+
 export function isMacDaemonCopyClaimed(directory: string): boolean {
   return claimedCopies.has(directory)
 }
@@ -92,7 +93,7 @@ async function isReadableFile(path: string, mode: number): Promise<boolean> {
   return reachable && regular
 }
 
-async function isCopyComplete(copy: MacDaemonBundle): Promise<boolean> {
+export async function isCopyComplete(copy: MacDaemonBundle): Promise<boolean> {
   const [execOk, requiredOk] = await Promise.all([
     isReadableFile(copy.execPath, constants.X_OK),
     isReadableFile(copy.requiredPath, constants.R_OK)
@@ -112,7 +113,7 @@ export async function claimReadyMacDaemonCopy(
   return copy
 }
 
-function appBundleForMainExecutable(executable: string): string {
+export function appBundleForMainExecutable(executable: string): string {
   const bundle = resolve(dirname(executable), '..', '..')
   if (
     !isAbsolute(executable) ||
@@ -128,12 +129,13 @@ function appBundleForMainExecutable(executable: string): string {
 async function readCodesignField(
   args: string[],
   prefix: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  timeoutMs = 5_000
 ): Promise<string> {
   const result = await runProcess({
     program: '/usr/bin/codesign',
     args,
-    timeoutMs: 5_000,
+    timeoutMs,
     maxOutputBytes: 64 * 1024,
     signal
   })
@@ -148,17 +150,21 @@ async function readCodesignField(
 
 export class MacDaemonSignatureError extends Error {}
 
-export async function resolveRunningMacAppBundle(): Promise<string> {
+export async function resolveRunningMacAppBundle(patientTimeoutMs?: number): Promise<string> {
   // After an update, process.execPath may name the new bundle instead of the running one.
-  const running = await inspectMacProcessCodeIdentity(process.pid)
+  const running = await inspectMacProcessCodeIdentity(process.pid, patientTimeoutMs)
   if (!running.executablePath) {
     throw new Error('Could not resolve the running macOS app bundle')
   }
   return realpath(appBundleForMainExecutable(running.executablePath))
 }
 
-export async function readMacBundleCdHash(bundle: string, signal: AbortSignal): Promise<string> {
-  const cdhash = await readCodesignField(['-dvvv', bundle], 'CDHash=', signal)
+export async function readMacBundleCdHash(
+  bundle: string,
+  signal: AbortSignal,
+  timeoutMs?: number
+): Promise<string> {
+  const cdhash = await readCodesignField(['-dvvv', bundle], 'CDHash=', signal, timeoutMs)
   if (!/^[0-9a-f]{40,64}$/.test(cdhash)) {
     throw new Error('The macOS terminal host has an unexpected CDHash')
   }
@@ -170,12 +176,13 @@ export async function verifyMacDaemonCopy(
   bundle: string,
   appBundle: string,
   signal: AbortSignal,
-  { notarized = false } = {}
+  { notarized = false, timeoutMs }: { notarized?: boolean; timeoutMs?: number } = {}
 ): Promise<void> {
   const requirement = await readCodesignField(
     ['--display', '-r-', appBundle],
     'designated => ',
-    signal
+    signal,
+    timeoutMs
   )
   // Only a Developer ID app can be notarized; a self-signed test build cannot.
   const demanded =
@@ -233,39 +240,4 @@ export async function publishMacDaemonCopy(
       })
     }
   )
-}
-
-export async function materializeMacDaemonBundle(
-  root: string,
-  signal: AbortSignal,
-  entryFileName: DaemonEntryFileName = 'daemon-entry.js'
-): Promise<MacDaemonBundle> {
-  const appBundle = await resolveRunningMacAppBundle()
-  const source = join(appBundle, 'Contents', 'Helpers', MAC_TERMINAL_HOST_BUNDLE)
-  const name = `${MAC_DAEMON_COPY_PREFIX}${await readMacBundleCdHash(source, signal)}`
-  const resolvedEntry =
-    entryFileName !== 'daemon-entry.js'
-      ? await access(join(source, 'Contents', 'Resources', 'daemon', 'out', 'main', entryFileName))
-          .then(() => entryFileName)
-          .catch(() => 'daemon-entry.js' as const)
-      : entryFileName
-  const copy = describeMacDaemonCopy(join(root, name), 'node', resolvedEntry)
-  claimedCopies.add(copy.directory)
-  // Only reuse a published copy when its executable and what it needs beside it are actually present.
-  if (await isCopyComplete(copy)) {
-    return { ...copy, reused: true }
-  }
-  await ensurePrivateDirAsync(root)
-  // The PID keeps our collector from deleting an in-progress staging copy.
-  const staging = await mkdtemp(join(root, `${name}.staging-${process.pid}-`))
-  try {
-    const stagedBundle = macDaemonCopyBundlePath(staging)
-    await mkdir(dirname(stagedBundle))
-    await cloneMacTree(source, stagedBundle, signal)
-    await verifyMacDaemonCopy(stagedBundle, appBundle, signal)
-    await publishMacDaemonCopy(root, staging, copy, signal)
-    return copy
-  } finally {
-    await rm(staging, { recursive: true, force: true }).catch(() => {})
-  }
 }

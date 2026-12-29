@@ -4,6 +4,7 @@ import { runProcess } from '@orca/process-host'
 import { rm } from '../../../filesystem/asar-transparent-fs'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { macDaemonJitCopiesToKeep } from './macos-daemon-jit-copy'
+import { findCheckedMacDaemonCopy } from './macos-daemon-checked-copy'
 import { isDeadOwner } from './macos-bundle-publish-lock'
 import { isMacDaemonCopyClaimed, MAC_TERMINAL_HOST_BUNDLE } from './macos-daemon-bundle'
 
@@ -89,6 +90,7 @@ async function collect(
 ): Promise<void> {
   const names = await readdir(root).catch(() => [])
   const fetchedAhead = await macDaemonJitCopiesToKeep(root, getAppEnvironment().getVersion())
+  const nextTakeover = await findCheckedMacDaemonCopy(root)
   for (const name of names) {
     if (prefix && !name.startsWith(prefix)) {
       continue
@@ -101,6 +103,7 @@ async function collect(
     // Preserve current, in-flight staging dirs, and origin bundles still referenced by handed-over PTYs for TCC.
     if (
       directory !== current &&
+      directory !== nextTakeover &&
       !protectedDirs?.has(directory) &&
       !fetchedAhead.has(directory) &&
       !name.includes(`.staging-${process.pid}-`)
