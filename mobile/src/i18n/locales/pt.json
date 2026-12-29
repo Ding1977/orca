@@ -7818,7 +7818,9 @@
       "recent": "Recentes",
       "noPullRequest": "Sem pull request",
       "limited": "Limitado",
-      "stopped": "Parado"
+      "stopped": "Parado",
+      "finished": "Finalizados",
+      "snoozed": "Adiadas"
     },
     "swipe": {
       "read": "Lido",
@@ -7841,6 +7843,13 @@
       "projects": "Projetos",
       "all": "Todos",
       "backToFilter": "Voltar ao filtro"
+    },
+    "threads": {
+      "woke": "Reativada",
+      "wokeFrom": "Reativada após o adiamento",
+      "snoozedUntil": "Adiada até {{when}}",
+      "caughtUpBody": "As threads adiadas voltam para cá sozinhas.",
+      "done": "Concluído"
     }
   },
   "bots": {

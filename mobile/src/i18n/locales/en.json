@@ -10350,7 +10350,9 @@
       "recent": "Recent",
       "noPullRequest": "No pull request",
       "limited": "Limited",
-      "stopped": "Stopped"
+      "stopped": "Stopped",
+      "finished": "Finished",
+      "snoozed": "Snoozed"
     },
     "swipe": {
       "read": "Read",
@@ -10373,6 +10375,13 @@
       "projects": "Projects",
       "all": "All",
       "backToFilter": "Back to Filter"
+    },
+    "threads": {
+      "woke": "Woke",
+      "caughtUpBody": "Snoozed threads come back here by themselves.",
+      "snoozedUntil": "Snoozed until {{when}}",
+      "wokeFrom": "Woke from snooze",
+      "done": "Done"
     }
   },
   "sidebar": {
