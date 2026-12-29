@@ -38,3 +38,9 @@ Written after rounds 21 to 23 (52551779556) had been read:
   the app is closed, so the app finds it ready. How long each step takes is noted, not judged.
 - The checks and the "2 of 3" floor don't change. A PASS here says that the takeover does no harm on Intel when the preparation is done
   in time. It does not say that an Intel Mac gets that far by itself. If a step fails, main and mainrev are run the same way.
+
+Rounds 41 to 43, published and notarized builds only, written down before they ran: does v1.4.326 take over from v1.4.324 as a user's
+update does? pub: the same session as upgrade above, on both chips. pubbusy: the same beside a terminal that prints without pause, arm64
+only (the hosted Intel Mac can't start the app in time beside it). Nothing is prepared beforehand. The checks are the ones above: PASS
+if no step fails and it took over in at least 2 of 3 sessions of a kind, NOT PROVEN if it took over in fewer. The number of timed out
+preparations is the result asked for. After each session the preparation's steps are timed once with no app running, not judged.

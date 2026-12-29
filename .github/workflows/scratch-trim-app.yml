@@ -5,7 +5,7 @@ on:
     branches: [nwparker/scratch-trim-review]
     paths: [config/scripts/trim-review/app/jobs.json]
 permissions: { contents: read, actions: read }
-env: { OLD: 1.4.326, NEW: 1.4.327-adhoc.202612290100, MAIN: 1.4.327-adhoc.202612290101, ORCA_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' }
+env: { PREV: 1.4.324, OLD: 1.4.326, NEW: 1.4.327-adhoc.202612290100, MAIN: 1.4.327-adhoc.202612290101, ORCA_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' }
 jobs:
   plan:
     runs-on: ubuntu-slim
@@ -38,7 +38,7 @@ jobs:
           R=stablyai/orca; mkdir -p $L/out $L/p $L/tool $L/dl/$OLD
           case $RUNNER_OS in
             Windows) gh release download v$OLD -R $R -p orca-windows-setup.exe -D $L/dl/$OLD ;;
-            macOS) S=$([ $RUNNER_ARCH = ARM64 ] && echo -arm64 || true); gh release download v$OLD -R $R -p "Orca-$OLD$S-mac.zip" -O $L/dl/$OLD/app.zip; ditto -x -k $L/dl/$OLD/app.zip $L/dl/$OLD ;;
+            macOS) S=$([ $RUNNER_ARCH = ARM64 ] && echo -arm64 || true); for v in $OLD $PREV; do mkdir -p $L/dl/$v; gh release download v$v -R $R -p "Orca-$v$S-mac.zip" -O $L/dl/$v/app.zip; ditto -x -k $L/dl/$v/app.zip $L/dl/$v; done ;;
             Linux) gh release download v$OLD -R $R -p "orca-ide_${OLD}_amd64.deb" -O $L/dl/$OLD/app.deb ;;
           esac
           if [ -n "$PKG" ]; then

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import * as L from './lib.mjs'
 import { dump } from './inside.mjs'
 const { say, sleep, j, need, until, alive, Orca } = L,
-  { OLD, NEW, MAIN, OUT } = process.env
+  { OLD, NEW, MAIN, PREV, OUT } = process.env
 const [round, ...kinds] = process.argv.slice(2)
 const MAX_OPENS = 3
 const text = (f) => {
@@ -98,7 +98,8 @@ const contents = async (o, T) => {
   )
 }
 /** Prepares the new app's service copy with the app's own steps, but without its 20 s limit. */
-const seed = (ud) => {
+const seed = (ud) => prepare(join(ud, 'daemon-host/macos'))
+const prepare = (root) => {
   const ms = {}
   const run = (name, c, a) => {
     const t = Date.now(),
@@ -109,7 +110,7 @@ const seed = (ud) => {
   }
   const source = join(L.APP, 'Contents/Helpers/Orca Agents.app')
   const hash = /^CDHash=([0-9a-f]+)$/m.exec(run('cdhash', '/usr/bin/codesign', ['-dvvv', source]))[1]
-  const dir = join(ud, 'daemon-host/macos', `terminal-host-${hash}`, 'app.noindex')
+  const dir = join(root, `terminal-host-${hash}`, 'app.noindex')
   need(!fs.existsSync(dir), 'the copy exists already')
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const copy = join(dir, 'Orca Agents.app')
@@ -127,7 +128,7 @@ const decision = (log) => ({
   fallback: [...log.matchAll(/terminal host fallback reason=([\w-]+)/g)].map((m) => m[1])
 })
 async function session(kind) {
-  const [first, second] = { control: [OLD, OLD], upgrade: [OLD, NEW], reverse: [NEW, OLD], main: [OLD, MAIN], mainrev: [MAIN, OLD] }[kind]
+  const [first, second] = { control: [OLD, OLD], upgrade: [OLD, NEW], reverse: [NEW, OLD], main: [OLD, MAIN], mainrev: [MAIN, OLD], pub: [PREV, OLD], pubbusy: [PREV, OLD] }[kind]
   const id = `${round}-t-${kind}`,
     n = { opens: [], first, second },
     r = { id, kind, round: +round, os: `${process.platform}-${process.arch}`, steps: [], notes: n }
@@ -159,7 +160,7 @@ async function session(kind) {
         bad.push(`${k} was ${T[k].pid}, is ${j(x)}`)
       }
     }
-    for (const k of ['p', 'm']) {
+    for (const k of ['p', 'm', ...(T.f ? ['f'] : [])]) {
       if (!alive(T[k].pid) || !alive(T[k].gen)) {
         bad.push(`${k} shell ${T[k].pid} alive ${alive(T[k].pid)}, its program ${T[k].gen} alive ${alive(T[k].gen)}`)
       }
@@ -206,6 +207,12 @@ async function session(kind) {
         await send(o, T.p, cmd(process.execPath, gen, 'paced', o.x))
         await send(o, T.m, cmd(process.execPath, gen, 'mid', o.x))
         await until('both write', () => count(join(o.x, 'paced.at')) > 60 && count(join(o.x, 'mid.at')) > 300, 60000)
+        if (kind === 'pubbusy') {
+          T.f = await make(o, 'f')
+          await send(o, T.f, cmd(process.execPath, gen, 'flood', o.x))
+          await until('the flood writes', () => count(join(o.x, 'flood.at')) > 1000, 60000)
+          T.f.gen = +text(join(o.x, 'flood.pid'))
+        }
         T.p.gen = +text(join(o.x, 'paced.pid'))
         T.m.gen = +text(join(o.x, 'mid.pid'))
         n.service1 = services(o.ud).map((p) => ({ pid: p.pid, ppid: p.ppid, cmd: L.kindOf(p, o.ud) }))
@@ -289,7 +296,7 @@ async function session(kind) {
     })
     await step('the last lines are there', async () => {
       const at = { paced: count(join(o.x, 'paced.at')), mid: count(join(o.x, 'mid.at')) }
-      for (const k of ['paced', 'mid']) {
+      for (const k of ['paced', 'mid', ...(T.f ? ['flood'] : [])]) {
         fs.writeFileSync(join(o.x, `${k}.stop`), '')
         await until(`${k} ends`, () => text(join(o.x, `${k}.last`)), 60000)
       }
@@ -317,6 +324,11 @@ async function session(kind) {
       need(services(o.ud).length <= 1 && (!took || !alive(original)), j(n.leftFull))
       return n.left
     })
+    if (first !== second) {
+      // The same steps with nothing else running, to see which one uses the time.
+      n.alone = prepare(join(L.LAB, `alone-${id}`))
+      say('NOTE', id, 'preparation alone, ms', j(n.alone))
+    }
   } catch (e) {
     r.stopped = String(e.message ?? e).slice(0, 400)
   } finally {

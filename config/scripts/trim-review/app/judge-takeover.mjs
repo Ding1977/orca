@@ -7,7 +7,7 @@ const all = process.argv.slice(2).flatMap((d) =>
     .filter((f) => /(^|[\\/])[1-9]\d*-t-\w+\.json$/.test(f))
     .map((f) => JSON.parse(fs.readFileSync(join(d, f), 'utf8')))
 )
-const KINDS = ['control', 'upgrade', 'reverse', 'main', 'mainrev']
+const KINDS = ['control', 'upgrade', 'reverse', 'main', 'mainrev', 'pub', 'pubbusy']
 const tally = (a) => a.reduce((m, x) => ((m[x] = (m[x] ?? 0) + 1), m), {})
 for (const os of [...new Set(all.map((r) => r.os))].sort()) {
   const of = (k) => all.filter((r) => r.os === os && r.kind === k).sort((a, b) => a.round - b.round)
@@ -26,7 +26,7 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
   console.log(`\n== ${os}; left after control ${JSON.stringify(most)}`)
   for (const k of KINDS) {
     const s = of(k)
-    if (!s.length && k.startsWith('main')) {
+    if (!s.length && (/^(main|pub)/.test(k) || of('pub').length)) {
       continue
     }
     const took = s.filter((r) => r.notes.took).length
@@ -49,6 +49,9 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
           `  round ${r.round} open ${e.i}: ${e.before?.app} ${e.before?.pid} -> ${e.after?.map((d) => `${d.app} ${d.pid}`)}; ${e.said?.took ?? `kept: ${e.said?.kept.join(' | ') || '-'}`}; fallback ${e.said?.fallback.join() || '-'}; ready ${e.ready} ms; missing/repeated ${Object.entries(e.lines ?? {}).map(([w, l]) => `${w} ${l.missing}/${l.repeated}${l.covers ? '' : ' (not back to the quit)'}`).join(', ')}`
         )
       }
+      if (n.alone) {
+        console.log(`    preparation alone, ms ${JSON.stringify(n.alone)}`)
+      }
       if (n.opens[0]?.seed) {
         console.log(`    prepared beforehand, ms ${JSON.stringify(n.opens[0].seed)}`)
       }
@@ -59,7 +62,7 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
     if (s.length !== 3) {
       block.push(`${k} has ${s.length} of 3 rounds`)
     }
-    if (k === 'upgrade' || k === 'reverse') {
+    if (/^(upgrade|reverse|pub)/.test(k)) {
       block.push(...found.map((f) => `${k} ${f}`))
       if (took < 2) {
         unproven.push(`${k} took over in ${took} of ${s.length}`)

@@ -1,1 +1,3 @@
-{ "script": "takeover", "pkgRun": "52529196583", "mainRun": "", "jobs": [{ "os": "macos-15-intel", "rounds": "31 32 33", "kinds": "control upgrade reverse", "seed": "1" }] }
+{ "script": "takeover", "pkgRun": "", "mainRun": "", "jobs": [
+  { "os": "macos-15", "rounds": "41 42 43", "kinds": "pub pubbusy" },
+  { "os": "macos-15-intel", "rounds": "41 42 43", "kinds": "pub" }] }
