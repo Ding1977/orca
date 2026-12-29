@@ -1,1 +1,1 @@
-{ "script": "takeover", "pkgRun": "", "mainRun": "", "jobs": [{ "os": "macos-15-intel", "rounds": "45 46", "kinds": "control pub" }] }
+{ "script": "chat", "pkgRun": "", "mainRun": "", "chatRun": "52580552178", "jobs": [{ "os": "macos-15", "rounds": "0", "kinds": "flood" }] }
