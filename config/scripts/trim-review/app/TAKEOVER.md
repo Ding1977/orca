@@ -44,3 +44,9 @@ update does? pub: the same session as upgrade above, on both chips. pubbusy: the
 only (the hosted Intel Mac can't start the app in time beside it). Nothing is prepared beforehand. The checks are the ones above: PASS
 if no step fails and it took over in at least 2 of 3 sessions of a kind, NOT PROVEN if it took over in fewer. The number of timed out
 preparations is the result asked for. After each session the preparation's steps are timed once with no app running, not judged.
+
+Read: rounds 41 to 43 (52574916032) are NOT PROVEN on both chips by this rule. pub took over 3 of 3 on arm64 and 0 of 3 on Intel,
+pubbusy 0 of 3. No step failed.
+
+Round 44, Intel, control and pub once each: only to see how long the user waits for the terminals' contents while the preparation runs
+out of time. It is an observation, not a verdict.

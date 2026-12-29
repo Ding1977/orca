@@ -1,3 +1,1 @@
-{ "script": "takeover", "pkgRun": "", "mainRun": "", "jobs": [
-  { "os": "macos-15", "rounds": "41 42 43", "kinds": "pub pubbusy" },
-  { "os": "macos-15-intel", "rounds": "41 42 43", "kinds": "pub" }] }
+{ "script": "takeover", "pkgRun": "", "mainRun": "", "jobs": [{ "os": "macos-15-intel", "rounds": "44", "kinds": "control pub" }] }

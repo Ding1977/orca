@@ -249,6 +249,14 @@ async function session(kind) {
           await o.open()
           need(o.version === second, `version ${o.version}`)
           e.ready = o.readyMs
+          // The numbered terminal opened last is on screen: when do its lines show again?
+          e.drawn = await until(
+            'the terminal shows its lines',
+            async () =>
+              /[MF]\d+#/.test(await o.page.locator('.xterm-rows:visible').first().innerText({ timeout: 1000 })) && Date.now() - o.openedAt,
+            90000,
+            100
+          ).catch((x) => x.message)
           const said = () => {
             const d = decision(o.log.slice(mark))
             return (d.took || d.kept.length) && d

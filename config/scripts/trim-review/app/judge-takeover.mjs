@@ -46,7 +46,7 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
       }
       for (const e of n.opens) {
         console.log(
-          `  round ${r.round} open ${e.i}: ${e.before?.app} ${e.before?.pid} -> ${e.after?.map((d) => `${d.app} ${d.pid}`)}; ${e.said?.took ?? `kept: ${e.said?.kept.join(' | ') || '-'}`}; fallback ${e.said?.fallback.join() || '-'}; ready ${e.ready} ms; missing/repeated ${Object.entries(e.lines ?? {}).map(([w, l]) => `${w} ${l.missing}/${l.repeated}${l.covers ? '' : ' (not back to the quit)'}`).join(', ')}`
+          `  round ${r.round} open ${e.i}: ${e.before?.app} ${e.before?.pid} -> ${e.after?.map((d) => `${d.app} ${d.pid}`)}; ${e.said?.took ?? `kept: ${e.said?.kept.join(' | ') || '-'}`}; fallback ${e.said?.fallback.join() || '-'}; ready ${e.ready} ms, lines on screen ${e.drawn} ms; missing/repeated ${Object.entries(e.lines ?? {}).map(([w, l]) => `${w} ${l.missing}/${l.repeated}${l.covers ? '' : ' (not back to the quit)'}`).join(', ')}`
         )
       }
       if (n.alone) {
