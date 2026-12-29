@@ -10,3 +10,5 @@ PASS, on each system:
 - median over the runs of the longest gap in another terminal's output (`liveGap`) and of a typed key's longest wait (`echoMax`): at
   most 25 % or 20 ms over main, whichever is more;
 - largest amount waiting in the socket (`peakSocketKB`): at most main plus 32 KB per chat, also with a client that stopped reading.
+
+Read: run 52631108252, first run: PASS on Linux x64, Linux arm64, Windows x64 and Windows arm64.

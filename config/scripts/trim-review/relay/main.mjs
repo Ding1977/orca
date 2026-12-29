@@ -2758,7 +2758,7 @@ function toIdentityRow(row) {
 }
 var identityProjections = new WeakMap;
 
-var __filename = "/home/neil/projects/orca/.claude/worktrees/review-trim-chatfix/src/main/windows/windows-process-table.ts";
+var __filename = "/src/main/windows/windows-process-table.ts";
 var cachedRequireNative;
 function getRequireNative() {
   cachedRequireNative ??= installSiblingRequire(__filename);
@@ -3403,7 +3403,7 @@ function createFrameReader() {
   };
 }
 
-var __dirname = "/home/neil/projects/orca/.claude/worktrees/review-trim-chatfix/src/shared/process-observation/darwin";
+var __dirname = "/src/shared/process-observation/darwin";
 var PROCESS_QUERY_BINARY_NAME = "orca-process-query";
 function addUnique(list, candidate) {
   if (!candidate || !isAbsolute2(candidate) || list.includes(candidate)) {
@@ -4068,7 +4068,7 @@ function createHelperBackedReader(client, loadBuiltIn) {
   };
 }
 
-var __filename = "/home/neil/projects/orca/.claude/worktrees/review-trim-chatfix/src/shared/process-observation/darwin/libproc-addon.ts";
+var __filename = "/src/shared/process-observation/darwin/libproc-addon.ts";
 var cachedAddon;
 var cachedLegacyAddon;
 function parseReaderMode() {
