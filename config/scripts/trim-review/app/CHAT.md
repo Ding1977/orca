@@ -30,3 +30,17 @@ Read: rounds 55 to 58 (52590415641). Stuck: flood 0 of 4, storm 0 of 4. The firs
 So the lighter script doesn't show it. Rounds 61 to 69 run the app test's own session (run.mjs, kind chatlog: this build closed and opened
 again, as in the v1.4.326 control that got stuck). There the chat is watched for 180 s. The definitions above stay. If none of the nine
 gets stuck, the answer is "not seen on today's main in 21 busy sessions", not "fixed".
+
+Read: rounds 61 to 69 (52593965883). Stuck: 2 of 9 (64 and 68). In both, all 6 reattaches (the first and 5 retries) ended with "Request
+relayAttach timed out after 10000ms"; the service answered every question with "kept" within 103 ms. The step that waits is the first
+part of the reattach: it waits for a drain of the stream that the terminals keep at 128 KB. After the terminal had stopped, a restart
+attached at once. "Gave up" is not fully recorded: the sessions ended before the next question, at which the code would have let go.
+
+Fix under test (cc2a6fd7508ac303f371004325dddd4092dca7cf, version ...0103): the service waits for the drain only after 64 KB of the chat's own data; the app goes on trying
+every 15 s at most while the service still has the agent. Same session as before, 9 rounds each, arm64, written before the run:
+
+- chatfix, rounds 71 to 79, this build closed and opened again. PASS: no chat stuck, no reattach timed out, every step that passes
+  without the fix passes.
+- chatmix, rounds 71 to 79, the build without the fix updated to it while the old service stays. The app's part alone can't end the
+  wait beside such a terminal. PASS: no chat is given up: either it attaches within the 180 s, or the retries go on, at most 30 s
+  apart, and it attaches within 30 s after that terminal stopped.

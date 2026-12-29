@@ -1,4 +1,4 @@
-# SCRATCH, never merged: the Mac app of main plus log lines for a stuck chat, signed with a throwaway certificate made on the runner, without secrets or publishing
+# SCRATCH, never merged: the Mac app of main plus log lines and the fix for a stuck chat, signed with a throwaway certificate made on the runner, without secrets or publishing
 name: Scratch trim app package Mac
 on:
   push:
@@ -7,8 +7,8 @@ on:
 permissions: { contents: read }
 env:
   {
-    REF: f0546a5141b4700d6b37a828058c07765625f49f,
-    ORCA_LOCAL_BUILD_VERSION: 1.4.327-adhoc.202612290102,
+    REF: cc2a6fd7508ac303f371004325dddd4092dca7cf,
+    ORCA_LOCAL_BUILD_VERSION: 1.4.327-adhoc.202612290103,
     CSC_IDENTITY_AUTO_DISCOVERY: 'false',
     ORCA_BACKGROUND_LAUNCH: '1',
     NODE_OPTIONS: --max-old-space-size=4096
