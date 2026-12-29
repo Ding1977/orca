@@ -5,7 +5,7 @@ on:
     branches: [nwparker/scratch-trim-review]
     paths: [config/scripts/trim-review/app/jobs.json]
 permissions: { contents: read, actions: read }
-env: { PREV: 1.4.324, OLD: 1.4.326, NEW: 1.4.327-adhoc.202612290100, MAIN: 1.4.327-adhoc.202612290101, CHATLOG: 1.4.327-adhoc.202612290102, CHATFIX: 1.4.327-adhoc.202612290104, ORCA_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' }
+env: { PREV: 1.4.324, OLD: 1.4.326, NEW: 1.4.327-adhoc.202612290100, MAIN: 1.4.327-adhoc.202612290101, CHATLOG: 1.4.327-adhoc.202612290102, CHATFIX: 1.4.327-adhoc.202612290105, ORCA_TELEMETRY_DISABLED: '1', DO_NOT_TRACK: '1' }
 jobs:
   plan:
     runs-on: ubuntu-slim

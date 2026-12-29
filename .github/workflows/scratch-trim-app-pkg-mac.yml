@@ -7,8 +7,8 @@ on:
 permissions: { contents: read }
 env:
   {
-    REF: 4903bed1a69a4c554ece469657b5aba578de7b8f,
-    ORCA_LOCAL_BUILD_VERSION: 1.4.327-adhoc.202612290104,
+    REF: 1a02e4e6c343aef056a8580837eadc481736eafa,
+    ORCA_LOCAL_BUILD_VERSION: 1.4.327-adhoc.202612290105,
     CSC_IDENTITY_AUTO_DISCOVERY: 'false',
     ORCA_BACKGROUND_LAUNCH: '1',
     NODE_OPTIONS: --max-old-space-size=4096

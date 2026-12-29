@@ -53,3 +53,12 @@ stream. chatfix again, rounds 81 to 89, same session and same rule, written befo
 isn't repeated.
 
 Read: rounds 81 to 89 (52622534630). chatfix: PASS. No chat stuck, no reattach timed out, every step passed in all 9 sessions.
+
+Third version (1a02e4e6c343aef056a8580837eadc481736eafa, version ...0105, on main 3c39d509904). Service: waits after 32 KB instead of 64 KB; a local comparison
+had shown that 64 KB lets each chat put two pieces in the stream, which doubled the longest gap of other terminals with 50 chats. App: only
+a timed-out reattach is tried without end, any other failure still counts to 5. Both parts changed, so both are run again. Written before
+the run, one arm64 Mac:
+
+- chatfix, rounds 91 to 99: the same rule as before.
+- chatmix (old service, new app), rounds 91 to 99: the same rule as before.
+- chatold (new service, old app without the fix), rounds 91 to 99: the same rule as chatfix.

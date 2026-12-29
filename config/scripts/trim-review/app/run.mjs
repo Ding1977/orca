@@ -311,6 +311,7 @@ async function session(spec) {
     chatlog: [process.env.CHATLOG, process.env.CHATLOG],
     chatfix: [process.env.CHATFIX, process.env.CHATFIX],
     chatmix: [process.env.CHATLOG, process.env.CHATFIX],
+    chatold: [process.env.CHATFIX, process.env.CHATLOG],
     prev: [process.env.PREV, OLD]
   }[kind]
   const o = new Orca(L.newProfile(id)),
