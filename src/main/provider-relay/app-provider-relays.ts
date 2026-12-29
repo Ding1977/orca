@@ -96,6 +96,7 @@ import * as frontPins from './provider-relay-front-pins'
 
 export type { ProviderRelayWorkMarkers } from './provider-relay-agent-markers'
 
+import { traceError, traceKeptRetry } from './kept-retry-trace'
 import { attachSharedProviderRelay } from './provider-relay-shared-attach'
 import type { ProviderRelayLaunch, RelayedProviderProcess } from './provider-relay-launch'
 export type { ProviderRelayLaunch, RelayedProviderProcess }
@@ -118,7 +119,22 @@ async function reattachListed(launch: ProviderRelayLaunch): Promise<RelayedProvi
     connected
   ) {
     const child = relayedChild(channel, info.relayId, info.pid, launch, launch.passWhileHeld)
-    const attach = await child.start(info.ackedSeq).catch(() => null)
+    const attachAt = Date.now()
+    const attach = await child.start(info.ackedSeq).catch((error: unknown) => {
+      traceKeptRetry('attach-failed', {
+        id: launch.chatKey,
+        ms: Date.now() - attachAt,
+        ...traceError(error)
+      })
+      return null
+    })
+    if (attach) {
+      traceKeptRetry('attach-ok', {
+        id: launch.chatKey,
+        ms: Date.now() - attachAt,
+        exited: attach.exit !== null
+      })
+    }
     // An agent that ended can't answer the chat's open, unless its integration opens ended ones.
     endedSince =
       (attach?.exit ?? null) !== null && !inventory.providerRelayAgentOpensEnded(info.agent)

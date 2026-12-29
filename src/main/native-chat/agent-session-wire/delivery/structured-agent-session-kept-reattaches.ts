@@ -1,3 +1,4 @@
+import { traceError, traceKeptRetry } from '../../../provider-relay/kept-retry-trace'
 import { PrioritySemaphore } from '#shared/concurrency/priority-semaphore'
 import type { StructuredAgentSessionHostSession } from '../host/structured-agent-session-host-types'
 import type { RetryKeptAgent } from '../startup/structured-agent-session-kept-agent'
@@ -62,12 +63,21 @@ export class StructuredAgentSessionKeptReattaches {
     }
     const run = this.runOf(open)
     if (run.reattaches >= MAX_REATTACHES) {
+      traceKeptRetry('gave-up', { id, reattaches: run.reattaches })
       this.input.release(id)
       return
     }
-    const outcome = await this.input
-      .reattachKept(id, open)
-      .catch((error: unknown) => this.input.warn(id, error))
+    const startedAt = Date.now()
+    const outcome = await this.input.reattachKept(id, open).catch((error: unknown) => {
+      traceKeptRetry('reattach-threw', { id, ...traceError(error) })
+      this.input.warn(id, error)
+    })
+    traceKeptRetry('reattach', {
+      id,
+      n: run.reattaches + 1,
+      outcome: outcome ?? 'threw',
+      ms: Date.now() - startedAt
+    })
     // A chat closed and reopened meanwhile has its own wait, which this attempt must not end.
     if (outcome === 'busy' || this.input.sessions.get(id) !== open) {
       return

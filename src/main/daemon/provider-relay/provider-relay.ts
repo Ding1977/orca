@@ -156,10 +156,21 @@ export class ProviderRelay {
     const gone = () => void this.detach(clientId)
     const attachment = new ProviderRelayAttachment(clientId, stream, this.relayId, gone)
     this.attachment = attachment
+    const beganAt = Date.now()
+    const trace = (step: string): void =>
+      this.options.log?.('relay-attach-step', {
+        relayId: this.relayId,
+        step,
+        ms: Date.now() - beganAt,
+        streamQueued: Number(Reflect.get(stream.socket, 'writableLength') ?? -1),
+        cursor,
+        nextSeq: this.spool.nextSeq
+      })
     const { initializeResult } = this.pending
     const { records: kept, lines: keptLines } = this.pending.kept.snapshot()
     const pending = this.pending.records()
     const sent = await attachment.sendPreamble(initializeResult, kept, pending)
+    trace(sent ? 'preamble-sent' : 'preamble-stopped')
     // A detach or takeover during the preamble owns the spool now; this attach must not touch it.
     if (!sent || this.attachment !== attachment) {
       throw new Error(RELAY_TAKEN_OVER)
@@ -167,7 +178,9 @@ export class ProviderRelay {
     let replayThroughSeq: number
     try {
       replayThroughSeq = await this.spool.attach(cursor)
+      trace('replayed')
     } catch (error) {
+      trace('replay-stopped')
       if (this.attachment === attachment) {
         void this.detach(clientId)
       }
