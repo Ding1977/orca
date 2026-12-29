@@ -24,3 +24,9 @@ after 10 s and the first retry worked. In rounds 53 and 54 calm the script waite
 
 Rounds 55 to 58 run flood as planned, and also "storm": the same with three terminals that print without pause, because the stuck
 sessions of the app test had more running than these. Storm says how the retries end when they keep failing, not how often users see it.
+
+Read: rounds 55 to 58 (52590415641). Stuck: flood 0 of 4, storm 0 of 4. The first reattach timed out in 4 of 8; every first retry worked.
+
+So the lighter script doesn't show it. Rounds 61 to 69 run the app test's own session (run.mjs, kind chatlog: this build closed and opened
+again, as in the v1.4.326 control that got stuck). There the chat is watched for 180 s. The definitions above stay. If none of the nine
+gets stuck, the answer is "not seen on today's main in 21 busy sessions", not "fixed".

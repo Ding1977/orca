@@ -1,1 +1,1 @@
-{ "script": "chat", "pkgRun": "", "mainRun": "", "chatRun": "52580552178", "jobs": [{ "os": "macos-15", "rounds": "55 56 57 58", "kinds": "flood storm" }] }
+{ "script": "run", "pkgRun": "", "mainRun": "", "chatRun": "52580552178", "jobs": [{ "os": "macos-15", "rounds": "61 62 63 64 65 66 67 68 69", "kinds": "chatlog" }] }

@@ -308,6 +308,7 @@ async function session(spec) {
     upgrade: [OLD, NEW],
     reverse: [NEW, OLD],
     newnew: [NEW, NEW],
+    chatlog: [process.env.CHATLOG, process.env.CHATLOG],
     prev: [process.env.PREV, OLD]
   }[kind]
   const o = new Orca(L.newProfile(id)),
@@ -726,6 +727,14 @@ async function session(spec) {
     try {
       fs.writeFileSync(join(OUT, `${id}-app.log`), o.log.slice(-3e6))
     } catch {}
+    if (kind === 'chatlog') {
+      const logs = fs.readdirSync(o.ud, { recursive: true }).filter((x) => /daemon.*\.log$/i.test(x))
+      const all = logs.flatMap((f) => text(join(o.ud, f)).split('\n')).filter((l) => /relay-attach/.test(l))
+      fs.writeFileSync(join(OUT, `${id}-service.txt`), all.join('\n'))
+      for (const m of o.log.matchAll(/\[kept-retry\] (\{.*\})/g)) {
+        say('TRACE', id, m[1])
+      }
+    }
     try {
       o.destroy()
     } catch (e) {
