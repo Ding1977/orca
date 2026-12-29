@@ -253,7 +253,7 @@ async function session(kind) {
           e.drawn = await until(
             'the terminal shows its lines',
             async () =>
-              /[MF]\d+#/.test(await o.page.locator('.xterm-rows:visible').first().innerText({ timeout: 1000 })) && Date.now() - o.openedAt,
+              /[MPF]\d+#/.test((await o.page.locator(".xterm-rows").evaluateAll((a) => a.filter((x) => x.checkVisibility()).map((x) => x.innerText).join("\n")))) && Date.now() - o.openedAt,
             90000,
             100
           ).catch((x) => x.message)

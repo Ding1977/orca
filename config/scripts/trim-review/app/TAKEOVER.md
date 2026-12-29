@@ -50,3 +50,5 @@ pubbusy 0 of 3. No step failed.
 
 Round 44, Intel, control and pub once each: only to see how long the user waits for the terminals' contents while the preparation runs
 out of time. It is an observation, not a verdict.
+
+Round 44 read only the first open: the reader then looked at the wrong terminal. Rounds 45 and 46 repeat it with that repaired.
