@@ -3,10 +3,10 @@ import type { StructuredAgentSessionHostSession } from '../host/structured-agent
 import type { RetryKeptAgent } from '../startup/structured-agent-session-kept-agent'
 
 const REATTACH_CONCURRENCY = 4
-/** An agent its daemon start holds but that never attaches is left to the chat's next send. */
+/** An agent that refuses its reattach is left to the chat's next send; one timed out isn't counted. */
 const MAX_REATTACHES = 5
 
-type KeptOpenRun = { since: number; reattaches: number }
+type KeptOpenRun = { since: number; reattaches: number; timeouts: number }
 
 export type StructuredAgentSessionKeptReattachesInput = {
   sessions: ReadonlyMap<string, StructuredAgentSessionHostSession>
@@ -37,9 +37,14 @@ export class StructuredAgentSessionKeptReattaches {
     return this.runOf(open).since
   }
 
+  timedOut(open: StructuredAgentSessionHostSession): boolean {
+    return this.runOf(open).timeouts > 0
+  }
+
   /** Without another reattach, nothing this agent does or ends reaches the chat. */
   async reattach(id: string, open: StructuredAgentSessionHostSession): Promise<void> {
-    const free = await this.slots.acquire(0)
+    // Those that keep timing out hold a slot for 10 s each, so every other chat goes first.
+    const free = await this.slots.acquire(this.runOf(open).timeouts)
     try {
       await this.reattachNow(id, open)
     } finally {
@@ -50,7 +55,7 @@ export class StructuredAgentSessionKeptReattaches {
   private runOf(open: StructuredAgentSessionHostSession): KeptOpenRun {
     let run = this.runs.get(open)
     if (!run) {
-      run = { since: open.journal.cursor().sequence + 1, reattaches: 0 }
+      run = { since: open.journal.cursor().sequence + 1, reattaches: 0, timeouts: 0 }
       this.runs.set(open, run)
     }
     return run
@@ -72,7 +77,11 @@ export class StructuredAgentSessionKeptReattaches {
     if (outcome === 'busy' || this.input.sessions.get(id) !== open) {
       return
     }
-    run.reattaches += 1
+    if (outcome === 'timed-out') {
+      run.timeouts += 1
+    } else {
+      run.reattaches += 1
+    }
     if (outcome === 'gone') {
       await this.input.settleGone(id, open, run.since)
     } else if (

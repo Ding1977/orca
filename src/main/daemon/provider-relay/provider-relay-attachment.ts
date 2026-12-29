@@ -37,7 +37,7 @@ function pieceEnd(line: string, offset: number): number {
 /** The client's event stream; its close detaches the relay, as a closing stream detaches a PTY. */
 export type ProviderRelayStream = {
   socket: {
-    write(chunk: string | Uint8Array): unknown
+    write(chunk: string | Uint8Array, flushed?: () => void): unknown
     once(event: 'close' | 'drain', listener: () => void): unknown
     off(event: 'close' | 'drain', listener: () => void): unknown
     readonly destroyed: boolean
@@ -50,11 +50,16 @@ export type ProviderRelayStream = {
 
 export type ProviderRelayLineEvent = 'relayData' | 'relayPending' | 'relayInitialize' | 'relayKept'
 
+/** Terminals share the stream, so a relay waits on it only after sending this much itself. */
+const RELAY_CHARS_PER_DRAIN = 32 * 1024
+const NO_BYTES = new Uint8Array(0)
+
 /** One client's hold on a relay. Once released (detach or takeover) it sends nothing and waits on nothing. */
 export class ProviderRelayAttachment {
   /** Drain waits in flight; release settles them so a client that stops reading holds nothing. */
   private readonly waits = new Set<() => void>()
   private released = false
+  private charsSinceDrain = 0
 
   constructor(
     readonly clientId: string,
@@ -244,6 +249,7 @@ export class ProviderRelayAttachment {
     if (this.released || socket.destroyed) {
       return
     }
+    this.charsSinceDrain += piece.length
     const payload = {
       seq,
       ...(more ? { more: true as const } : {}),
@@ -267,8 +273,13 @@ export class ProviderRelayAttachment {
   drained(): Promise<void> {
     const { socket } = this.stream
     if (this.released || !socket.writableNeedDrain || socket.destroyed) {
+      this.charsSinceDrain = 0
       return Promise.resolve()
     }
+    if (this.charsSinceDrain < RELAY_CHARS_PER_DRAIN) {
+      return Promise.resolve()
+    }
+    this.charsSinceDrain = 0
     return new Promise((resolve) => {
       const done = (): void => {
         socket.off('drain', done)
@@ -279,6 +290,8 @@ export class ProviderRelayAttachment {
       this.waits.add(done)
       socket.once('drain', done)
       socket.once('close', done)
+      // Terminals can keep the stream from ever draining; this ends the wait once our own data has left.
+      socket.write(NO_BYTES, done)
     })
   }
 }
