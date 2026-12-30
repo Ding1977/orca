@@ -26,3 +26,12 @@ Again with the right bundle, checked at the start of the run. Written before it.
 - the chat's own data waiting in the socket is measured too, with the same limit: at most main plus 32 KB per chat;
 - the single chat runs 15 times, not 5: locally main's own total varied from 191 to 235 KB, so a maximum of five says little;
 - no Bun on Windows.
+
+Read: run 52648615599, right bundle. Bun: PASS on Linux x64 and arm64. Node: PASS on Linux arm64, Windows x64 and Windows arm64, NOT PASSED on
+Linux x64: with one chat, 251 KB waited in the socket in 1 of 15 runs of the fix; main's largest was 194, so 226 were allowed. Everything else
+passed there. The verdict stays.
+
+Where the 251 KB came from, a local diagnosis and not a new verdict (Node 24, same bundles, 40 runs each in turn, busy machine): main went over 226
+in 11 of 40 runs, the fix in 10 of 40; largest 247 and 251. At each of these peaks the queue was the same in both: about 64 KB of the chat, 128 KB
+of the terminal, then 45 to 57 KB of the chat. So main does this too, and the largest of 15 runs depends on whether one of them happens to catch it.
+It wasn't seen in main's 15 runs on that CI system, so for that system this is likely, not proven.

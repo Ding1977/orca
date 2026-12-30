@@ -88,3 +88,10 @@ Rounds 121 to 129 were started twice: 52644629925 was cancelled by hand in its f
 
 Why runs ended early: 52632903921 (rounds 91 to 99) and 52644629925 (first start of 121 to 129) were cancelled by their author because the code
 or the plan had changed. Nothing of either was read. 52648615600 is the restart with all 27 sessions and the same rule.
+
+Read: rounds 121 to 129 (52648615600), from the recorded sessions, all 27 complete with all 25 steps passed. chatfix: PASS, no chat stuck, no reattach
+timed out (slowest 0.9 s). chatold: PASS, the same (slowest 2.0 s). chatmix: PASS, no chat given up; 10 reattaches timed out in 3 of 9 sessions
+(124, 126, 128) and every chat attached at the first or second retry. No terminal line was lost or repeated. The script doesn't check the
+agent's steps for gaps on the Mac; the server and relay tests do.
+
+Read: Bun server (52648615630): PASS, 3 of 3 for fix, oldservice and newservice, no step missing; main 3 of 3 too, so no harm shown, not the cure.
