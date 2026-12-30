@@ -1,0 +1,15 @@
+{
+  "script": "run",
+  "pkgRun": "",
+  "mainRun": "",
+  "chatRun": "52580552178",
+  "fixRun": "self",
+  "takeRun": "",
+  "jobs": [
+    {
+      "os": "macos-15",
+      "rounds": "131 132 133 134 135 136 137 138 139",
+      "kinds": "chatmix"
+    }
+  ]
+}

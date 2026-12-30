@@ -4,7 +4,7 @@ on:
   push:
     branches: [nwparker/scratch-trim-review]
     paths: [config/scripts/trim-review/app/pkg-mac-go]
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 env:
   {
     CSC_IDENTITY_AUTO_DISCOVERY: 'false',
@@ -22,36 +22,12 @@ jobs:
             include:
               [
                 {
-                  os: macos-15-intel,
-                  arch: x64,
-                  up: X64-a,
-                  dir: mac,
-                  version: 1.4.327-adhoc.202612290109,
-                  ref: 4159ded8540740f840194ca03f09bd56b5a6e1cc
-                },
-                {
-                  os: macos-15-intel,
-                  arch: x64,
-                  up: X64-b,
-                  dir: mac,
-                  version: 1.4.327-adhoc.202612290110,
-                  ref: 4159ded8540740f840194ca03f09bd56b5a6e1cc
-                },
-                {
                   os: macos-15,
                   arch: arm64,
-                  up: ARM64-a,
+                  up: ARM64,
                   dir: mac-arm64,
-                  version: 1.4.327-adhoc.202612290109,
-                  ref: 4159ded8540740f840194ca03f09bd56b5a6e1cc
-                },
-                {
-                  os: macos-15,
-                  arch: arm64,
-                  up: ARM64-b,
-                  dir: mac-arm64,
-                  version: 1.4.327-adhoc.202612290110,
-                  ref: 4159ded8540740f840194ca03f09bd56b5a6e1cc
+                  version: 1.4.327-adhoc.202612290111,
+                  ref: 43972c4f877c0d7a2bada4995a9f0f5ae808c9ee
                 }
               ]
           }
@@ -114,3 +90,7 @@ jobs:
             compression-level: 0,
             if-no-files-found: error
           }
+  sessions:
+    needs: mac
+    uses: ./.github/workflows/scratch-trim-app.yml
+    with: { file: jobs-chat.json }

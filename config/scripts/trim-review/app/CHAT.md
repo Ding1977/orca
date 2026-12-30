@@ -95,3 +95,10 @@ timed out (slowest 0.9 s). chatold: PASS, the same (slowest 2.0 s). chatmix: PAS
 agent's steps for gaps on the Mac; the server and relay tests do.
 
 Read: Bun server (52648615630): PASS, 3 of 3 for fix, oldservice and newservice, no step missing; main 3 of 3 too, so no harm shown, not the cure.
+
+Retry timing changed (a7ab5717b42, two review findings): the first timeout after a long backoff brings the next check to at most 15 s, and the
+15 s limit holds only while the service still answers "kept". Only the app's retries changed, so only the combination that depends on them is
+repeated: chatmix, rounds 131 to 139, arm64, build 43972c4f877c0d7a2bada4995a9f0f5ae808c9ee (that commit plus log lines, version ...0111). Written before the run, rule unchanged:
+PASS if no chat is given up: either it attaches within the 180 s, or the retries go on, at most 30 s apart, and it attaches within 30 s after that
+terminal stopped; every step passes. Added, stricter: if no reattach times out in any of the nine, the run did not test the retries and counts as
+NOT PROVEN.

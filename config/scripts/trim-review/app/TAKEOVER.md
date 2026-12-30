@@ -96,3 +96,6 @@ within two opens, with every remaining copy passing codesign --verify --strict u
 moment was missed the fault counts as NOT TESTED on that chip, not as passed.
 
 A fault in the script may be repaired and the session run again, named here.
+
+Rounds 101 to 103 on Intel were started twice: in run 52665299477 the Intel job ended while it downloaded its packages, before any session. Nothing
+of the rule changed; downloads are now tried three times.
