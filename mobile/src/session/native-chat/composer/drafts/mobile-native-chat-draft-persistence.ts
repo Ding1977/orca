@@ -13,6 +13,11 @@ import {
 } from '../../../../../../src/shared/agent-session/view/structured-agent-session-host-tab-id'
 import { persistMirroredReadBack } from '../../../../storage/mirrored-storage-keys'
 import type { MobileSessionTab } from '../../../tabs/mobile-session-tabs'
+import {
+  listedChatsOf,
+  sharedTerminals,
+  type MobileNativeChatListedChat
+} from './mobile-native-chat-draft-tab-ownership'
 import { encodeLegacySlot, readLegacySlot } from './mobile-native-chat-fallback-draft-slot'
 import {
   createPersistedDraftTracker,
@@ -61,9 +66,6 @@ export type MobileNativeChatDraftSource = {
   // Every scope `move` could take something from.
   held: () => string[]
 }
-
-/** A chat in the host's tab list; reopened, it can come back under another tab id. */
-export type MobileNativeChatListedChat = { id: string; sessionId: string }
 
 type Workspace = {
   hostId: string
@@ -497,12 +499,15 @@ export function recordMobileNativeChatTabSessions(
   tabs: readonly MobileSessionTab[]
 ): void {
   const { sessions } = workspaceFor(hostId, worktreeId)
-  for (const tab of tabs) {
-    if (tab.type === 'agent-session') {
-      sessions.set(tab.id, tab.sessionId)
-    }
+  sharedTerminals(tabs).forEach((id) => sessions.delete(id))
+  for (const { id, sessionId } of listedChatsOf(tabs)) {
+    sessions.set(id, sessionId)
   }
 }
+
+/** Every tab whose conversation is known, closed ones included. */
+export const mobileNativeChatTabsSeen = (hostId: string, worktreeId: string) =>
+  workspaceFor(hostId, worktreeId).sessions.keys()
 
 /** Gives reopened chats what was unsent under their old tab ids; returns those still waiting for their saved drafts. */
 export function moveReopenedMobileNativeChatDrafts(

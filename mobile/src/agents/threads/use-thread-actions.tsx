@@ -5,6 +5,7 @@ import type { TransientToastAction } from '../../components/feedback/toast-conte
 import { ConfirmModal } from '../../components/sheets/ConfirmModal'
 import { intlLocaleFor } from '../../i18n/ui-intl-locale'
 import { useMobileTranslation, useMobileUiLocale } from '../../i18n/use-mobile-translation'
+import type { ThreadPutAsideNotice } from '../../mobile-web-shell/bridge/page-lifecycle/bridge-thread-put-aside'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { scopeRpcClientToExecutionHost } from '../../worktree/execution-hosts/execution-host-scoped-rpc-client'
 import { forgetReopenedThread, reopenThread } from './reopen-thread'
@@ -15,11 +16,15 @@ import type { ThreadSubject } from './thread-subject'
 import { ThreadSnoozeSheet } from './ThreadSnoozeSheet'
 import type { ThreadChange, ThreadChangeOutcome } from './use-thread-writes'
 
+type PutAsideThread = Omit<ThreadPutAsideNotice, 'at'>
+
 /** Done, Snooze, Wake and Delete for a thread, with Undo for the two that put it aside. */
 export function useThreadActions(
   clients: readonly { hostId: string; client: RpcClient }[],
   changeThread: (thread: ThreadAddress, change: ThreadChange) => Promise<ThreadChangeOutcome>,
-  showToast: (message: string, action?: TransientToastAction) => void
+  showToast: (message: string, action?: TransientToastAction) => void,
+  /** From the thread's own screen: goes back, where the message shows instead. False if it stays. */
+  leave?: (thread: PutAsideThread) => boolean
 ) {
   const t = useMobileTranslation()
   const locale = intlLocaleFor(useMobileUiLocale())
@@ -83,6 +88,27 @@ export function useThreadActions(
     [showToast, t]
   )
 
+  const undo = useCallback(
+    async ({ hostId, executionHost, id, expect, closed, before }: PutAsideThread) => {
+      const address = { hostId, executionHost, id }
+      const undone = await changeThread(address, { action: 'undo', expect, before })
+      if (!undone.ok) {
+        failed(undone)
+      } else if (closed) {
+        await bringBack(address)
+      }
+    },
+    [bringBack, changeThread, failed]
+  )
+  const showPutAside = useCallback(
+    (thread: PutAsideThread) =>
+      showToast(thread.message, {
+        label: t('agents.threads.undo', 'Undo'),
+        onPress: () => void undo(thread)
+      }),
+    [showToast, t, undo]
+  )
+
   const putAside = useCallback(
     async ({ address, thread }: ThreadSubject, change: ThreadChange, message: string) => {
       // Before it is sent: a reopen started once its tab has closed is to stand.
@@ -95,26 +121,14 @@ export function useThreadActions(
         failed(outcome)
         return
       }
-      const { change: expect, closed } = outcome.result
-      const undo = async () => {
-        const { state, until, doneAt } = thread
-        const undone = await changeThread(address, {
-          action: 'undo',
-          expect,
-          before: { state, until, doneAt }
-        })
-        if (!undone.ok) {
-          failed(undone)
-        } else if (closed) {
-          await bringBack(address)
-        }
+      const { change: expect, closed = false } = outcome.result
+      const { state, until, doneAt } = thread
+      const put = { ...address, message, expect, closed, before: { state, until, doneAt } }
+      if (!leave?.(put)) {
+        showPutAside(put)
       }
-      showToast(message, {
-        label: t('agents.threads.undo', 'Undo'),
-        onPress: () => void undo()
-      })
     },
-    [bringBack, changeThread, failed, showToast, t]
+    [changeThread, failed, leave, showPutAside]
   )
 
   const takeBack = useCallback(
@@ -197,5 +211,5 @@ export function useThreadActions(
       />
     </>
   )
-  return { handlers, sheets }
+  return { handlers, sheets, showPutAside }
 }

@@ -13,6 +13,7 @@ import {
   withoutPendingTabId
 } from './pending-session-selection'
 import { hostListedTabs, keepUnlistedCreatedTab, unlistedCreatedTab } from './unlisted-created-tab'
+import { leavingTabScope, waitsForLeavingTab } from './leaving-tab-hold'
 import { settlePendingSelection } from './pending-session-tab-application'
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import {
@@ -74,6 +75,9 @@ export function useMobileSessionTabApplication(scope: MobileSessionTabApplicatio
   useLayoutEffect(() => {
     scopeRef.current = scope
   })
+  const applyRef = useRef<
+    ((result: SessionTabsResult, source?: 'list' | 'stream', listFence?: number) => unknown) | null
+  >(null)
   const applySessionTabs = useCallback(
     (
       result: SessionTabsResult,
@@ -81,6 +85,10 @@ export function useMobileSessionTabApplication(scope: MobileSessionTabApplicatio
       listFence?: number
     ): SessionTabsApplyOutcome<MobileSessionTab> => {
       const s = scopeRef.current
+      const applyLater = () => void applyRef.current?.(result, source, listFence)
+      if (waitsForLeavingTab(leavingTabScope(hostId, worktreeId), result.tabs, applyLater)) {
+        return { accepted: false }
+      }
       const recovering = isRecoveringChatReturn(pendingSelectionRef.current, result)
       if (!acceptSessionSnapshot(result, s.tabState.appliedSnapshotMarkerRef.current, recovering)) {
         applySenderResult(result, source === 'list' ? 'superseded-list' : source, listFence)
@@ -307,5 +315,8 @@ export function useMobileSessionTabApplication(scope: MobileSessionTabApplicatio
       setSplitTerminalHandles
     ]
   )
+  useLayoutEffect(() => {
+    applyRef.current = applySessionTabs
+  }, [applySessionTabs])
   return { applySessionTabs, ...orphanedMarkdownDrafts, ...browserAuthority, ...senderSync }
 }
