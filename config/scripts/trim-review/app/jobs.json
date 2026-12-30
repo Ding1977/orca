@@ -1,1 +1,14 @@
-{ "script": "run", "pkgRun": "", "mainRun": "", "chatRun": "52580552178", "fixRun": "52631107986", "jobs": [{ "os": "macos-15", "rounds": "91 92 93 94 95 96 97 98 99", "kinds": "chatfix chatmix chatold" }] }
+{
+  "script": "run",
+  "pkgRun": "",
+  "mainRun": "",
+  "chatRun": "52580552178",
+  "fixRun": "52642123434",
+  "jobs": [
+    {
+      "os": "macos-15",
+      "rounds": "121 122 123 124 125 126 127 128 129",
+      "kinds": "chatfix chatmix chatold"
+    }
+  ]
+}
