@@ -1,6 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
+import type { AppState } from '@/store/types'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useRemoteServerUpdates } from '@/runtime/hosts/updates/use-remote-server-updates'
 import { useOutdatedServers } from '@/runtime/hosts/updates/use-outdated-servers'
@@ -29,7 +30,7 @@ import {
 } from './attention-summary'
 import {
   agentCliUpdatesFact,
-  appUpdateNotice,
+  appUpdateRowNotice,
   outdatedServersNotice,
   serverUpdatesNotice,
   skillUpdateNotice,
@@ -120,6 +121,18 @@ function useRestartStoreSnapshots(
   return useSyncExternalStore(source.subscribe, source.read, source.read)
 }
 
+let steadyDownload: AppState['updateStatus'] = { state: 'idle' }
+
+/** One object per download, so its percent ticks rebuild nothing here. */
+function withoutDownloadTicks(status: AppState['updateStatus']): AppState['updateStatus'] {
+  const sameDownload =
+    status.state === 'downloading' &&
+    steadyDownload.state === 'downloading' &&
+    steadyDownload.version === status.version
+  steadyDownload = sameDownload ? steadyDownload : status
+  return steadyDownload
+}
+
 /** Everything the status bar's attention pill reports: agents to resume per computer, and updates. */
 export function useStatusBarAttention(): StatusBarAttention {
   const t = useTranslate()
@@ -130,7 +143,9 @@ export function useStatusBarAttention(): StatusBarAttention {
   const runtimes = useNativeChatRestartRuntimes()
   const remote = useRestartStoreSnapshots(useStableStores(runtimes.map((runtime) => runtime.store)))
 
-  const updateStatus = useAppStoreKey('updateStatus')
+  const updateStatus = useAppStoreKey('updateStatus', withoutDownloadTicks)
+  const installFailure = useAppStoreKey('updateInstallFailure')
+  const retryingVersion = useAppStoreKey('updateRetryVersion')
   const serverUpdates = useRemoteServerUpdates()
   const outdatedServers = useOutdatedServers()
   const serversRunning = useAppStoreKey('remoteServerUpdatesRunning')
@@ -179,13 +194,23 @@ export function useStatusBarAttention(): StatusBarAttention {
   const notices = useMemo(
     () =>
       [
-        appUpdateNotice(updateStatus, t),
+        appUpdateRowNotice(updateStatus, installFailure, retryingVersion, t),
         serverUpdatesNotice([...serverUpdates.values()], serversRunning, t),
         outdatedServersNotice(outdatedServers, t),
         wslRuntimeUpdatesNotice(wslPendingHostIds, t),
         skillUpdateNotice(skillRun, t)
       ].filter((notice): notice is AttentionUpdateNotice => notice !== null),
-    [updateStatus, serverUpdates, serversRunning, outdatedServers, wslPendingHostIds, skillRun, t]
+    [
+      updateStatus,
+      installFailure,
+      retryingVersion,
+      serverUpdates,
+      serversRunning,
+      outdatedServers,
+      wslPendingHostIds,
+      skillRun,
+      t
+    ]
   )
   const cliFact = useMemo(
     () => agentCliUpdatesFact(cliGroups.flatMap((group) => group.rows)),

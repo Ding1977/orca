@@ -10,8 +10,10 @@ import {
   DEFAULT_BROWSER_EXTENSION_SIDE_PANEL_WIDTH,
   normalizeBrowserExtensionSidePanelWidth
 } from '../../../../../shared/browser/extensions/browser-extension-side-panel-types'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 import type { AppStoreGet, AppStoreSet } from '../../types'
 export function createUiUpdateActions(set: AppStoreSet, get: AppStoreGet): Partial<UISlice> {
+  let installRequestPending = false
   return {
     updateStatus: { state: 'idle' },
     retainedUpdateTarget: null,
@@ -27,6 +29,8 @@ export function createUiUpdateActions(set: AppStoreSet, get: AppStoreGet): Parti
           UISlice,
           | 'updateStatus'
           | 'retainedUpdateTarget'
+          | 'updateInstallFailure'
+          | 'updateRetryVersion'
           | 'updateChangelog'
           | 'updateCardCollapsed'
           | 'updateUserInitiatedCycle'
@@ -35,6 +39,13 @@ export function createUiUpdateActions(set: AppStoreSet, get: AppStoreGet): Parti
       > = {
         updateStatus: status,
         retainedUpdateTarget: reconcileRetainedUpdateTarget(retainedUpdateTarget, status)
+      }
+      if (update.retainedUpdateTarget !== retainedUpdateTarget) {
+        update.updateInstallFailure = null
+      }
+      // A retry may look for a newer release first.
+      if (status.state !== 'checking' && status.state !== 'downloading') {
+        update.updateRetryVersion = null
       }
       if (status.state === 'checking') {
         update.updateUserInitiatedCycle = status.userInitiated === true
@@ -94,6 +105,39 @@ export function createUiUpdateActions(set: AppStoreSet, get: AppStoreGet): Parti
       }
       set(update)
     },
+    updateInstallFailure: null,
+    requestUpdateInstall: () => {
+      if (installRequestPending) {
+        return
+      }
+      installRequestPending = true
+      const target = get().retainedUpdateTarget
+      set({ updateInstallFailure: null })
+      void window.api.updater
+        .quitAndInstall()
+        .catch((error: unknown) => {
+          if (target && get().retainedUpdateTarget === target) {
+            set({ updateInstallFailure: { message: readIpcErrorDetail(error) ?? String(error) } })
+          }
+        })
+        .finally(() => {
+          installRequestPending = false
+        })
+    },
+    updateRetryVersion: null,
+    retryUpdateDownload: (version) => {
+      set({ updateRetryVersion: version, updateSettingsRun: null })
+      void window.api.updater
+        .download()
+        .catch(console.error)
+        .finally(() => {
+          // Main didn't take it, so Retry must work again.
+          if (get().updateStatus.state === 'error') {
+            set({ updateRetryVersion: null })
+          }
+        })
+    },
+    endUpdateRetry: () => set({ updateRetryVersion: null }),
     updateChangelog: null,
     updateUserInitiatedCycle: false,
     updateSettingsRun: null,

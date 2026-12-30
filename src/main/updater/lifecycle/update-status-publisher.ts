@@ -1,4 +1,5 @@
 import type { BrowserWindow } from 'electron'
+import { broadcastToFullWindowsOrFallback } from '../../host/full-window-broadcast-port'
 import { isMissingReleaseArtifactFailure, statusesEqual } from '../releases/updater-fallback'
 import { isWindowsSignatureCheckUnavailableFailure } from '#shared/updater/updater-windows-signature-check'
 import type { UpdateCheckOptions, UpdateStatus } from '#shared/updater/update-status-types'
@@ -40,14 +41,10 @@ export class UpdateStatusPublisher {
     return this.status
   }
 
-  // Resolve the lifecycle owner each time; setup can lag behind a replacement window.
-  notifyWindow(channel: string, ...args: unknown[]): void {
-    const win = this.mainWindowSource()
-    if (!win || win.isDestroyed() || win.webContents.isDestroyed()) {
-      return
-    }
+  /** Every full window shows the same update; the main window is covered even before it registers. */
+  notifyWindow(channel: `updater:${string}`, ...args: unknown[]): void {
     try {
-      win.webContents.send(channel, ...args)
+      broadcastToFullWindowsOrFallback(this.mainWindowSource(), channel, ...args)
     } catch {
       // Native teardown can race the guards; delivery must not interrupt updater progress.
     }
@@ -125,15 +122,15 @@ export class UpdateStatusPublisher {
         message: 'Windows update signature check could not run'
       })
     }
-    const failurePhase = this.status.state === 'downloading' ? 'download' : undefined
-    if (failurePhase === 'download' && isMissingReleaseArtifactFailure(message, sourceError)) {
+    const failedDownload = this.status.state === 'downloading' ? this.status : null
+    if (failedDownload && isMissingReleaseArtifactFailure(message, sourceError)) {
       this.updater.available.markMissingArtifact()
     }
     this.send({
       state: 'error',
       ...coded,
       userInitiated,
-      ...(failurePhase ? { failurePhase } : {})
+      ...(failedDownload ? { failurePhase: 'download', version: failedDownload.version } : {})
     })
   }
 
@@ -207,7 +204,9 @@ export class UpdateStatusPublisher {
         ? this.withDelayedUpdate(preparedStatus)
         : { ...preparedStatus, source: feed.source }
     return nudges.decorate(
-      'version' in sourcedStatus && available.isAutomaticDownload(sourcedStatus.version)
+      'version' in sourcedStatus &&
+        !(sourcedStatus.state === 'error' && sourcedStatus.failurePhase === 'download') &&
+        available.isAutomaticDownload(sourcedStatus.version)
         ? { ...sourcedStatus, automaticDownload: true }
         : sourcedStatus
     )

@@ -3,12 +3,19 @@ import { AlertCircle, CheckCircle2, Download, Loader2, RotateCcw } from 'lucide-
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { useAppStore } from '@/store/index'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { subscribeAppStoreKeys, useAppStoreKey } from '@/store/use-app-store-keys'
 import { agentCliUpdateHostTarget } from '@/store/slices/runtime-host-updates/agent-cli-updates'
-import { agentCliUpdateStartable } from '../../../../../shared/agent-launch/installation/agent-cli-update-runs'
+import {
+  agentCliUpdateBusy,
+  agentCliUpdateStartable
+} from '../../../../../shared/agent-launch/installation/agent-cli-update-runs'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from '../composition/status-bar-context-menu-policy'
+import { appStoreActions } from '@/store/actions'
 import { runAgentCliUpdateRow, type AgentCliUpdateGroup } from '../updates/AgentCliUpdateList'
+import { AppUpdateFailedDialog } from '../updates/AppUpdateFailedDialog'
+import { AppUpdateProgressLabel, AppUpdateProgressRing } from '../updates/AppUpdateProgress'
 import {
   summarizeAttention,
   type AttentionHeadline,
@@ -146,7 +153,7 @@ export type StatusBarAttentionHandlers = Readonly<{
   onOpenUpdate: (id: AttentionUpdateId) => void
   onUpdateCli: AttentionPopoverActions['onUpdateCli']
   onUpdateAllClis: () => void
-  onRetryFailedClis?: () => void
+  onRetryFailedClis: () => void
 }>
 
 export type HostAdmission = Readonly<{ key: string; admission: RestartContinueAdmission }>
@@ -190,8 +197,14 @@ function OpenablePill({
     input.hosts.filter((host) => refused.get(host.key) === host.revision).map((host) => host.key)
   )
   const lastFocused = useRef<HTMLElement | null>(null)
-  // A CLI failure dialog opened from a row closes back onto that row.
-  const modalOpen = useAppStoreKey('activeModal', (activeModal) => activeModal !== 'none')
+  const appNotice = input.notices.find((notice) => notice.app)
+  const app = appNotice?.app
+  const retryingVersion = useAppStoreKey('updateRetryVersion')
+  const [shownFailure, setShownFailure] = useState<object | null>(null)
+  const appFailure = app?.failure?.source === shownFailure ? app?.failure : null
+  // A failure dialog opened from a row closes back onto that row.
+  const cliModalOpen = useAppStoreKey('activeModal', (activeModal) => activeModal !== 'none')
+  const modalOpen = cliModalOpen || Boolean(appFailure)
   // Runs after rows re-render, which may remove the focused button.
   useEffect(() => {
     if (open) {
@@ -209,6 +222,7 @@ function OpenablePill({
   const setPopoverOpen = (next: boolean): void => {
     setOpen(next)
     setRefused(NO_BUSY)
+    appStoreActions.endUpdateRetry()
     if (next) {
       // The popover owns focus now; an earlier hover or focus must not reopen the tooltip.
       setTooltipOpen(false)
@@ -236,6 +250,13 @@ function OpenablePill({
     }
     setRefused(next)
   }
+  // A restart must not cut off a CLI update running on this computer.
+  const appRetryBlocked =
+    app?.failure?.phase === 'install'
+      ? input.cliGroups.some(
+          (group) => group.hostKey === '' && group.rows.some((row) => agentCliUpdateBusy(row))
+        )
+      : retryingVersion !== null
   const actions: AttentionPopoverActions = {
     onShowHost: closing(handlers.onShowHost),
     onResumeHost: (key) => settle([{ key, admission: handlers.onResumeHost(key) }]),
@@ -246,9 +267,35 @@ function OpenablePill({
     onUpdateCli: handlers.onUpdateCli,
     onUpdateAllClis: handlers.onUpdateAllClis,
     onRetryFailedClis: handlers.onRetryFailedClis,
-    onDismiss: () => setPopoverOpen(false)
+    onRetryApp: appRetryBlocked
+      ? null
+      : (failure) => {
+          setShownFailure(null)
+          if (failure.phase === 'install') {
+            appStoreActions.requestUpdateInstall()
+          } else {
+            appStoreActions.retryUpdateDownload(failure.version)
+          }
+        },
+    onShowAppFailure: (failure) => setShownFailure(failure.source)
   }
-  const aria = attentionPillAria(headline, dot, t)
+  // The finished download has its own notice; the panel that asked for it is done.
+  useEffect(() => {
+    const closeWhenReady = (): void => {
+      if (useAppStore.getState().updateStatus.state === 'downloaded') {
+        setOpen(false)
+      }
+    }
+    return retryingVersion ? subscribeAppStoreKeys(['updateStatus'], closeWhenReady) : undefined
+  }, [retryingVersion])
+  const soleApp = headline.kind === 'updates' && headline.count === 1 ? app : undefined
+  const downloadingVersion =
+    soleApp?.phase === 'downloading' && !soleApp.automatic ? soleApp.version : null
+  const downloadLabel = downloadingVersion && (
+    <AppUpdateProgressLabel version={downloadingVersion} />
+  )
+  const failedLabel = soleApp?.phase === 'failed' && soleApp.version ? appNotice?.status : null
+  const aria = failedLabel ?? attentionPillAria(headline, dot, t)
   const tooltip =
     headline.kind === 'updates'
       ? t('statusBar.attention.updates', 'Updates')
@@ -272,11 +319,12 @@ function OpenablePill({
               data-status-bar-attention=""
               {...STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS}
               // Why -ms-1: keeps the strip's 12px item gap rather than the bar's 16px.
-              className="-ms-1 inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded-full bg-foreground/[0.06] px-1.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-foreground/10"
-              aria-label={aria}
+              className="-ms-1 inline-flex h-[18px] shrink-0 cursor-pointer items-center gap-1 rounded-full not-data-downloading:bg-foreground/[0.06] not-data-downloading:px-1.5 text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-foreground/10"
+              data-downloading={downloadingVersion ? '' : undefined}
+              aria-label={downloadingVersion ? undefined : aria}
             >
               <span className="relative inline-flex">
-                {headlineIcon(headline)}
+                {downloadingVersion ? <AppUpdateProgressRing /> : headlineIcon(headline)}
                 {dot ? (
                   // Why: warning-text, not warning, keeps 3:1 against the light bar.
                   <span
@@ -286,14 +334,20 @@ function OpenablePill({
                   />
                 ) : null}
               </span>
-              <span className="text-2xs tabular-nums text-foreground">
-                {headlineLabel(headline)}
+              <span
+                className={cn(
+                  'text-2xs tabular-nums text-foreground',
+                  failedLabel && 'font-medium',
+                  downloadingVersion && 'sr-only'
+                )}
+              >
+                {downloadLabel ?? failedLabel ?? headlineLabel(headline)}
               </span>
             </button>
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={6}>
-          {tooltip}
+          {downloadLabel ?? tooltip}
         </TooltipContent>
       </Tooltip>
       <PopoverContent
@@ -322,7 +376,7 @@ function OpenablePill({
         sideOffset={6}
         aria-label={t('statusBar.attention.popoverLabel', 'Agents and updates')}
         // Hidden, not closed, under a dialog it opened, so the dialog is never covered.
-        className={`w-[360px] max-w-[calc(100vw-1rem)] ${modalOpen ? 'invisible' : ''}`}
+        className={`w-[300px] max-w-[calc(100vw-1rem)] ${modalOpen ? 'invisible' : ''}`}
       >
         {/* Why a wrapper: the popover owns its own styling; the scroll box lives inside it. */}
         <div className="max-h-[min(32rem,var(--radix-popover-content-available-height))] overflow-y-auto scrollbar-sleek">
@@ -335,6 +389,14 @@ function OpenablePill({
           />
         </div>
       </PopoverContent>
+      {appFailure ? (
+        <AppUpdateFailedDialog
+          failure={appFailure}
+          retryDisabled={appRetryBlocked}
+          onRetry={() => actions.onRetryApp?.(appFailure)}
+          onClose={() => setShownFailure(null)}
+        />
+      ) : null}
     </Popover>
   )
 }
