@@ -102,3 +102,7 @@ repeated: chatmix, rounds 131 to 139, arm64, build 43972c4f877c0d7a2bada4995a9f0
 PASS if no chat is given up: either it attaches within the 180 s, or the retries go on, at most 30 s apart, and it attaches within 30 s after that
 terminal stopped; every step passes. Added, stricter: if no reattach times out in any of the nine, the run did not test the retries and counts as
 NOT PROVEN.
+
+52669537932 was cancelled by hand while it still built its app, because the PR's head changed (ab912a31f2f: a reattach that finds the chat busy no longer
+clears the 15 s limit). No session ran and nothing was judged. Rounds 131 to 139 are run on the new head, build 407efc37899f53cd99aa48ae34baadd2900b87da (version ...0112), under the same
+rule, with the stricter addition above. Written before the run.

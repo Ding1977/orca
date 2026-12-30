@@ -26,8 +26,8 @@ jobs:
                   arch: arm64,
                   up: ARM64,
                   dir: mac-arm64,
-                  version: 1.4.327-adhoc.202612290111,
-                  ref: 43972c4f877c0d7a2bada4995a9f0f5ae808c9ee
+                  version: 1.4.327-adhoc.202612290112,
+                  ref: 407efc37899f53cd99aa48ae34baadd2900b87da
                 }
               ]
           }
