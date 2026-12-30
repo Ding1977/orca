@@ -85,3 +85,6 @@ Read: run 52642123959. Node server: PASS, 3 of 3 for fix, oldservice and newserv
 Bun server was not built (a helper was missing in the build step), so it is run again under the same rule.
 
 Rounds 121 to 129 were started twice: 52644629925 was cancelled by hand in its first minutes and is not read.
+
+Why runs ended early: 52632903921 (rounds 91 to 99) and 52644629925 (first start of 121 to 129) were cancelled by their author because the code
+or the plan had changed. Nothing of either was read. 52648615600 is the restart with all 27 sessions and the same rule.

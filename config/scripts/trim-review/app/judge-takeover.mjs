@@ -29,9 +29,11 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
     also = [],
     failedAt = {},
     hashes = {}
+  const hasFix = all.some((r) => r.os === os && r.kind.startsWith('fix')),
+    today = []
   // A process kind, or a number of them, that no control session leaves.
   const most = {}
-  for (const r of of('control')) {
+  for (const r of [...of('control'), ...of('controlbusy')]) {
     for (const [k, v] of Object.entries(tally(r.notes.left ?? []))) {
       most[k] = Math.max(most[k] ?? 0, v)
     }
@@ -39,10 +41,7 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
   console.log(`\n== ${os}; left after control ${JSON.stringify(most)}`)
   for (const k of KINDS) {
     const s = of(k)
-    if (
-      !s.length &&
-      (/^(main|pub|fix|controlbusy)/.test(k) || of('pub').length || of('fixup').length)
-    ) {
+    if (!s.length && (/^(main|pub|fix|controlbusy)/.test(k) || of('pub').length || hasFix)) {
       continue
     }
     const took = s.filter((r) => r.notes.took).length
@@ -89,7 +88,7 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
     if (s.length !== 3) {
       block.push(`${k} has ${s.length} of 3 rounds`)
     }
-    if (/^(upgrade|reverse|pub)/.test(k)) {
+    if (/^(upgrade|reverse|pub)/.test(k) && !hasFix) {
       block.push(...found.map((f) => `${k} ${f}`))
       if (took < 2) {
         unproven.push(`${k} took over in ${took} of ${s.length}`)
@@ -101,6 +100,32 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
           block.push(`${k} round ${r.round} took over at open ${r.notes.tookAt}`)
         }
       }
+      const now = of(k.endsWith('busy') ? 'pubbusy' : 'pub')
+      const longest = (a, i) =>
+        Math.max(
+          ...a
+            .filter((r) => r.notes.opens[i])
+            .map((r) =>
+              typeof r.notes.opens[i].drawn === 'number' ? r.notes.opens[i].drawn : Infinity
+            )
+        )
+      for (
+        let i = 0;
+        i < 4 && s.some((r) => r.notes.opens[i]) && now.some((r) => r.notes.opens[i]);
+        i++
+      ) {
+        const [x, y] = [longest(s, i), longest(now, i)]
+        today.push([x <= y, `${k} open ${i + 1}: longest ${x} against ${y} ms today`])
+      }
+      if (!now.length) {
+        today.push([false, `${k}: nothing to compare with`])
+      }
+      const waits = s.flatMap((r) => r.notes.opens.flatMap((e) => e.said?.waits ?? []))
+      const limit = os.endsWith('arm64') ? 5100 : 1000
+      today.push([
+        waits.length > 0 && Math.max(...waits) <= limit,
+        `${k} waits for the copy ${waits} ms, limit ${limit}`
+      ])
       // The first open after an update against an open with nothing to take over, same load.
       const base = of(k.endsWith('busy') ? 'controlbusy' : 'control')
       const mid = (a) => a.toSorted((x, y) => x - y)[Math.floor(a.length / 2)]
@@ -120,8 +145,8 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
   const h = Object.values(hashes).map((x) => [...x])
   // TAKE and TAKE2 are one commit; there each open proved its version instead.
   if (
-    (!of('fixup').length && h.some((x) => x.length !== 1)) ||
-    (!of('fixup').length && new Set(h.flat()).size !== h.length)
+    (!hasFix && h.some((x) => x.length !== 1)) ||
+    (!hasFix && new Set(h.flat()).size !== h.length)
   ) {
     block.push(`the runtime hashes do not prove which build ran ${JSON.stringify(h)}`)
   }
@@ -143,6 +168,14 @@ for (const os of [...new Set(all.map((r) => r.os))].sort()) {
   console.log(`preparation timed out, of starts: ${JSON.stringify(late)}`)
   if (also.length) {
     console.log(`failures without the PRs: ${also.join('; ')}`)
+  }
+  for (const [met, what] of today) {
+    console.log(`  ${met ? 'met' : 'NOT MET'} ${what}`)
+  }
+  if (hasFix) {
+    console.log(
+      `NOT LONGER THAN TODAY ${os}: ${today.length && today.every(([met]) => met) ? 'MET' : 'NOT MET'}`
+    )
   }
   console.log(
     `VERDICT ${os}: ${block.length ? `NOT PASSED\n  ${block.join('\n  ')}` : unproven.length ? `NOT PROVEN\n  ${unproven.join('\n  ')}` : 'PASS'}`

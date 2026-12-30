@@ -16,50 +16,42 @@ jobs:
     strategy:
       {
         fail-fast: false,
-        max-parallel: 2,
+        max-parallel: 1,
         matrix:
           {
             include:
               [
                 {
-                  os: macos-15,
-                  arch: arm64,
-                  up: ARM64,
-                  dir: mac-arm64,
-                  version: 1.4.327-adhoc.202612290108,
-                  ref: 3c5987f425d04f199a1d10521d35f912c30dcde2
-                },
-                {
                   os: macos-15-intel,
                   arch: x64,
                   up: X64-a,
                   dir: mac,
-                  version: 1.4.327-adhoc.202612290106,
-                  ref: 45ce38a741bb206d159c4b44560d47f4a82e2e94
+                  version: 1.4.327-adhoc.202612290109,
+                  ref: 4159ded8540740f840194ca03f09bd56b5a6e1cc
                 },
                 {
                   os: macos-15-intel,
                   arch: x64,
                   up: X64-b,
                   dir: mac,
-                  version: 1.4.327-adhoc.202612290107,
-                  ref: 45ce38a741bb206d159c4b44560d47f4a82e2e94
+                  version: 1.4.327-adhoc.202612290110,
+                  ref: 4159ded8540740f840194ca03f09bd56b5a6e1cc
                 },
                 {
                   os: macos-15,
                   arch: arm64,
                   up: ARM64-a,
                   dir: mac-arm64,
-                  version: 1.4.327-adhoc.202612290106,
-                  ref: 45ce38a741bb206d159c4b44560d47f4a82e2e94
+                  version: 1.4.327-adhoc.202612290109,
+                  ref: 4159ded8540740f840194ca03f09bd56b5a6e1cc
                 },
                 {
                   os: macos-15,
                   arch: arm64,
                   up: ARM64-b,
                   dir: mac-arm64,
-                  version: 1.4.327-adhoc.202612290107,
-                  ref: 45ce38a741bb206d159c4b44560d47f4a82e2e94
+                  version: 1.4.327-adhoc.202612290110,
+                  ref: 4159ded8540740f840194ca03f09bd56b5a6e1cc
                 }
               ]
           }

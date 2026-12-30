@@ -6,3 +6,4 @@ main 9528d2d28a6 plus log lines and second fix 4903bed1a69a4c554ece469657b5aba57
 main 3c39d509904 plus log lines and third fix 1a02e4e6c343aef056a8580837eadc481736eafa
 main a5a4de425b3 plus the takeover fix d7df6c0d91819e5e0b65a8f66959afa0ad3471f8, twice
 chat: main de4e48f060c plus the final fix 4dead467816 plus log lines 3c5987f425d04f199a1d10521d35f912c30dcde2; takeover: main a5a4de425b3 plus 45ce38a741bb206d159c4b44560d47f4a82e2e94, twice
+takeover with the 5 s wait on arm64: main a5a4de425b3 plus 4159ded8540740f840194ca03f09bd56b5a6e1cc, twice, one Mac at a time
