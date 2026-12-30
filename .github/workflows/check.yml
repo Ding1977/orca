@@ -1,0 +1,21 @@
+name: Credential store check
+on:
+  push:
+    branches: [check-credential-store-8a39]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Credential store check
+        shell: bash
+        run: python3 -u check.py
