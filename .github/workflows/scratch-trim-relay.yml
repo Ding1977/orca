@@ -13,7 +13,7 @@ jobs:
         matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm] }
       }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with: { sparse-checkout: config/scripts/trim-review/relay, persist-credentials: false }
@@ -23,6 +23,6 @@ jobs:
         with: { bun-version: 1.5.0, no-cache: true }
       - run: node config/scripts/trim-review/relay/all.mjs
         env: { TMPDIR: '${{ runner.temp }}' }
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: bun config/scripts/trim-review/relay/all.mjs
         env: { TMPDIR: '${{ runner.temp }}' }

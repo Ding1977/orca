@@ -14,7 +14,7 @@ env:
   }
 jobs:
   server:
-    strategy: { fail-fast: false, matrix: { runtime: [bun, node] } }
+    strategy: { fail-fast: false, matrix: { runtime: [bun] } }
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env: { ORCA_BACKGROUND_LAUNCH: '1', RUNTIME: '${{ matrix.runtime }}' }
@@ -31,6 +31,7 @@ jobs:
             D=$RUNNER_TEMP/$v; mkdir -p $D
             if [ $RUNTIME = bun ]; then
               for h in terminal-host sidecar; do node config/scripts/native-build/build-orca-$h.mjs --glibc-floor=server; done
+              pnpm build:orcad-prebuilds
               pnpm build:orcad:bun; mv out/orcad-bun $D/
               jq -n --arg v $v --arg a $D/orcad-bun/orcad '{($v): [$a]}' > $D.json
             else

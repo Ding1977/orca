@@ -1,4 +1,4 @@
-// LAB ONLY. CHAT.md, "server": node server.mjs <out> <rounds> <name=first,second ...>; first/second name entries of SERVERS (json: name -> argv)
+// LAB ONLY. CHAT.md, "Server": node server.mjs <out> <rounds> <name=first,second ...>; first/second name entries of SERVERS (json: name -> argv)
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import * as fs from 'node:fs'

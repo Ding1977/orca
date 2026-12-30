@@ -80,3 +80,8 @@ after tries on a local machine (Bun, all four kinds; no attach timed out there, 
 PASS for a session: the same service process runs before and after; the three terminals go on printing; the chat is done within 180 s; no
 relayAttach timed out; no step of the agent is missing in the chat; a message sent afterwards is answered. The fix passes if all sessions of
 fix, oldservice and newservice pass. main is there to compare. Where main never times out, this shows only that the fix does no harm there.
+
+Read: run 52642123959. Node server: PASS, 3 of 3 for fix, oldservice and newservice; main 3 of 3 too, so this shows no harm and not the cure. The
+Bun server was not built (a helper was missing in the build step), so it is run again under the same rule.
+
+Rounds 121 to 129 were started twice: 52644629925 was cancelled by hand in its first minutes and is not read.

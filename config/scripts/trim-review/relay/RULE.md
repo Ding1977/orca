@@ -16,3 +16,13 @@ Read: run 52631108252, first run: PASS on Linux x64, Linux arm64, Windows x64 an
 
 Final code (4dead467816, main de4e48f060c): no empty write any more; the wait ends when the socket has passed on the relay's own last piece. Same
 rule, once on each system, on Node 24 and on Bun 1.5.0, each judged alone. Written before the run.
+
+Read: run 52642123515. NOT A TEST OF THE FINAL CODE: the bundle still held the third version (a594b2759c4), by a mistake in the build step. Read
+as the third version: Node PASS on all four systems, Bun PASS on Linux arm64. Bun on Linux x64 NOT PASSED: 247 KB waited in the socket in one run
+of five, 226 were allowed. Bun on Windows can't be judged: main fails there too, because Bun reports an empty send buffer for a named pipe.
+
+Again with the right bundle, checked at the start of the run. Written before it. The rule above stays, with these additions:
+
+- the chat's own data waiting in the socket is measured too, with the same limit: at most main plus 32 KB per chat;
+- the single chat runs 15 times, not 5: locally main's own total varied from 191 to 235 KB, so a maximum of five says little;
+- no Bun on Windows.

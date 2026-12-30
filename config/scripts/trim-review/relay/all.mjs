@@ -9,6 +9,11 @@ const B = mkdtempSync(join(process.env.TMPDIR, 'relay-'))
 for (const v of ['main', 'fix']) {
   writeFileSync(join(B, `${v}.mjs`), gunzipSync(readFileSync(join(D, `${v}.bundle.gz`))))
 }
+// A run of the wrong bundle proves nothing.
+const has = (v) => readFileSync(join(B, `${v}.mjs`), 'utf8').includes('unsentPieces')
+if (has('main') || !has('fix')) {
+  throw new Error('wrong bundle')
+}
 const run = (v, ...a) => {
   let o = ''
   try {
@@ -34,6 +39,11 @@ const run = (v, ...a) => {
   console.log(v, a.join(' '), JSON.stringify(r))
   rows.push({ v, k: a.join(' '), ...r })
 }
+for (let i = 0; i < 10; i++) {
+  for (const v of ['main', 'fix']) {
+    run(v, 'normal', '1', '5', '5')
+  }
+}
 for (let i = 0; i < 5; i++) {
   for (const v of i % 2 ? ['fix', 'main'] : ['main', 'fix']) {
     run(v, 'normal', '1', '5', '5')
@@ -57,6 +67,8 @@ for (const k of ['normal 1 5 5', 'normal 50 1 20', 'stopped 50 1 20']) {
   const of = (v) => rows.filter((r) => r.v === v && r.k === k && !r.failed),
     chats = +k.split(' ')[1]
   const p = (v) => Math.max(...of(v).map((r) => r.peakSocketKB))
+  const own = (v) => Math.max(...of(v).map((r) => r.peakOwnKB))
+  check(`${k} own KB`, own('fix') <= own('main') + 32 * chats, [own('main'), own('fix')])
   check(`${k} socket KB`, p('fix') <= p('main') + 32 * chats, [p('main'), p('fix')])
   if (k.startsWith('normal')) {
     check(
