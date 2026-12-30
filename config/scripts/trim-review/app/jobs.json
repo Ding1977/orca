@@ -1,15 +1,23 @@
 {
-  "script": "run",
+  "script": "takeover",
   "pkgRun": "",
   "mainRun": "",
-  "chatRun": "52580552178",
-  "fixRun": "52642123434",
-  "note": "second start",
+  "chatRun": "",
+  "fixRun": "",
+  "takeRun": "52649496087",
+  "note": "rounds 101 to 103",
   "jobs": [
     {
       "os": "macos-15",
-      "rounds": "121 122 123 124 125 126 127 128 129",
-      "kinds": "chatfix chatmix chatold"
+      "script": "takeover",
+      "rounds": "101 102 103",
+      "kinds": "control pub fixup fixself controlbusy pubbusy fixupbusy fixselfbusy"
+    },
+    {
+      "os": "macos-15-intel",
+      "script": "takeover",
+      "rounds": "101 102 103",
+      "kinds": "control pub fixup fixself controlbusy pubbusy fixupbusy fixselfbusy"
     }
   ]
 }
