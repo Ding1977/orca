@@ -93,8 +93,8 @@ export async function launchMacDaemonJob(
     return { kind: 'fallback', reason }
   }
   const root = macBundle.getMacDaemonBundleRoot(options.userDataPath)
-  // The running service goes on until a start finds the copy ready, so terminals never wait for its check.
-  if (options.stagedMacHandover && !isBun && !(await isMacTakeoverCopyReady(root))) {
+  // The running service goes on until a start finds the copy ready, so terminals wait 5 s for its check at most.
+  if (options.stagedMacHandover && !isBun && !(await isMacTakeoverCopyReady(root, signal))) {
     signal?.throwIfAborted()
     if (options.trace) {
       options.trace.nodeCopy = 'unfinished'
