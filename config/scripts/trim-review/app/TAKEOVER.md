@@ -55,7 +55,7 @@ Round 44 read only the first open: the reader then looked at the wrong terminal.
 
 ## The fix: the copy is finished in the background (rounds 101 to 103, faults 111 and 112)
 
-Written before any run. TAKE and TAKE2 are the same commit 45ce38a741b (main a5a4de425b3 plus the fix) packaged under two version
+Written before any run. TAKE and TAKE2 are the same commit 4159ded8540 (main a5a4de425b3 plus the fix) packaged under two version
 numbers, signed with a throwaway certificate, not notarized. OLD is published v1.4.326.
 
 Rounds 101 to 103 on macos-15 and macos-15-intel: control OLD -> OLD, fixup OLD -> TAKE, fixself TAKE -> TAKE2, and each of the three
@@ -70,12 +70,23 @@ PASS for a chip needs all of these in all six fixup and fixself kinds and rounds
 - first open after the update: the median time until the running terminal's lines are on screen is at most 2 s above the median of the
   control with the same load. Three values each, so a smaller difference can't be seen.
 
-Neither chip waits for the copy at the first open any more (the lead's decision, taken before any run).
+On arm64 the first open waits up to 5 s for the copy, on Intel not at all (the lead's decision, before any run or result; for a short time the
+code had no wait on either chip). If the wait breaks the third rule on arm64, that point is recorded as not met.
+
+ADDED before any run, for a comparison with today's code: rounds 101 to 103 also run pub and pubbusy (v1.4.324 -> v1.4.326, the same steps and
+the same load as fixup and fixupbusy). "Not longer than today" is met on a chip if both hold:
+
+- for each open (first, second and so on, where both have it) the longest of the three times until the running terminal's lines are on screen
+  is, for fixup and fixself, not above the longest of pub, and for the busy kinds not above the longest of pubbusy;
+- the app's own log never shows a wait for the copy above 5 s on arm64 (5.1 s with the timer's own delay) or above 1 s on Intel, where only
+  the look at the finished copy's files is allowed.
+
+This is reported beside the rule above and doesn't replace it. pub and pubbusy taking over or not is reported, not judged.
 
 Faults, edge.mjs, twice on each chip (111, 112), each in a fresh profile with OLD's service and one terminal:
 
 - kill: the app is killed while the staging copy exists. quit: it quits at that moment. twice: a second start 1 s after the first.
-- changed: a file in the finished, unused copy is changed (before anything ran from it). seedbad: a changed copy
+- changed: a file in the finished, unused copy is changed (Intel only: arm64 has already taken over by then). seedbad: a changed copy
   without a record lies there before the first open. update: the app is replaced by TAKE2 while its copy is being made.
 - full: the profile is on a small disk with 60 MB left.
 

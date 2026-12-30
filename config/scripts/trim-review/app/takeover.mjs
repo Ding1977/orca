@@ -166,6 +166,9 @@ const decision = (log) => ({
       [...log.matchAll(/^\[daemon\] (?!Keeping|Live handover).{0,200}/gm)].map((m) => m[0])
     )
   ].slice(0, 12),
+  waits: [...log.matchAll(/host copy (?:not )?ready for a takeover after (\d+) ms/g)].map(
+    (m) => +m[1]
+  ),
   fallback: [...log.matchAll(/terminal host fallback reason=([\w-]+)/g)].map((m) => m[1])
 })
 async function session(kind) {
