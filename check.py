@@ -34,6 +34,8 @@ class Stub(BaseHTTPRequestHandler):
         data=self.rfile.read(int(self.headers.get('Content-Length','0')))
         auth=self.headers.get('Authorization','')
         answer={}
+        method=self.path.split('?')[0].split('/')[-1].split(':')[-1]
+        if re.fullmatch('[a-zA-Z]{3,60}',method):self.server.events.append(method+':'+next((i for i in ids if auth.endswith('-'+i)),'none'))
         for name in ['generateContent','GenerateContent','loadCodeAssist','fetchAvailableModels','retrieveUserQuotaSummary','userinfo','onboardUser','token','revoke','Stream','stream','Chat','chat','Configs','Trajectory']:
             if name in self.path:self.server.events.append(name)
         if b'fixture-code' in data:
@@ -148,7 +150,8 @@ def console(args,e,work,info,logout):
         except OSError:pass
     threading.Thread(target=drain,daemon=True).start()
     try:
-        time.sleep(2)
+        time.sleep(1.4)
+        send(b'\r');time.sleep(.8)
         send(b'/logout' if logout else b'hello');time.sleep(.25);send(b'\r');info.append('sent')
         time.sleep(2)
         send(b'\x03');time.sleep(.15);send(b'\x03')
@@ -193,6 +196,11 @@ def probe(case,slot,repeat,s):
             info.append(r.returncode);out=r.stdout+r.stderr
     except Exception as ex:info.extend([type(ex).__name__,ex.__traceback__.tb_next.tb_lineno if ex.__traceback__.tb_next else 0])
     after=native()
+    if case in ('tty','headless','login','slash'):
+        clean=re.sub(rb'\x1b\[[0-9;?]*[ -/]*[@-~]',b'',out).lower()
+        vocab=set(b"failed error missing load refresh credentials google verification verify email address account access token invalid response authentication unified auth login project required setup client identity id cannot parse user info userinfo scope scopes empty refresh_token id_token no found returned sign signed welcome continue press enter terms model unknown available models server on onboarding select choose trust workspace folder directory terminal config configuration reading settings trajectory request session hello logout code default quota subscription plan unsupported could not fetch get save keyring keychain file generate generation chat conversation stream cloud assist license authentication new create exchange decode jwt malformed claims rejected unable unmarshal permission denied unexpected end input backend api method rpc connect connection refused timeout logged out logging update version feature preview accept policy acknowledge agree use theme dark light start mode next message paste skip send prompt upgrade tip keyboard shortcut intro privacy screen security warning allow yes".split())
+        info.append(' '.join(x.decode() for x in re.findall(rb'[a-z_]+',clean) if x in vocab)[:460])
+
     words=['unknown','flag','unsupported','trust','welcome','login','log out','logout','signed','error','failed','hello','code','authorize','permission','model','remaining_fraction','0.5','sign in','continue','browser','theme','enter','authenticate']
     print(json.dumps(dict(case=case,slot=slot,repeat=repeat,wire=sorted(set(s.events)),same=before==after,marker=marker.exists()==(slot=='u'),info=info,words=[w for w in words if w.encode() in out.lower()],size=len(out),file=file.exists(),saved=[i for i in ids if file.exists() and ('fixture-new-'+i).encode() in file.read_bytes()],dialogs=dialogs.copy())))
     dialogs.clear()
@@ -211,7 +219,7 @@ def matrix():
         try:
             for repeat in [1,2]:
                 for slot in 'lu':
-                    for case in ['control','usage','expired','main','main-expired','acp','headless','login','logout','tty','slash']:
+                    for case in ['control','acp','headless','login','tty','slash']:
                         probe(case,slot,repeat,s)
         finally:
             s.shutdown()
