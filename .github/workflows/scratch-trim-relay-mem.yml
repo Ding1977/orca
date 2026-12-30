@@ -1,0 +1,52 @@
+# SCRATCH, never merged: rules in config/scripts/trim-review/relay-mem/RULE.md
+name: Scratch trim relay memory
+on:
+  push:
+    branches: [nwparker/scratch-trim-review]
+    paths: [config/scripts/trim-review/relay-mem/go]
+permissions: { contents: read }
+jobs:
+  mem:
+    strategy: { fail-fast: false, matrix: { id: [1, 2, 3, 4, 5, 6] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+        with: { sparse-checkout: config/scripts/trim-review, persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, package-manager-cache: false }
+      - run: node config/scripts/trim-review/relay-mem/mem.mjs ${{ matrix.id }} 320 "$RUNNER_TEMP/mem-${{ matrix.id }}.json"
+        env: { TMPDIR: '${{ runner.temp }}' }
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          {
+            name: 'mem-${{ matrix.id }}',
+            path: '${{ runner.temp }}/mem-${{ matrix.id }}.json',
+            retention-days: 14
+          }
+  others:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with: { sparse-checkout: config/scripts/trim-review, persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, package-manager-cache: false }
+      # The old 13th check may fail here; judge.mjs reads the other 12.
+      - run: node config/scripts/trim-review/relay/all.mjs > "$RUNNER_TEMP/checks.txt" || true; cat "$RUNNER_TEMP/checks.txt"
+        env: { TMPDIR: '${{ runner.temp }}' }
+      - uses: actions/upload-artifact@v7
+        with: { name: checks, path: '${{ runner.temp }}/checks.txt', retention-days: 14 }
+  judge:
+    needs: [mem, others]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with: { sparse-checkout: config/scripts/trim-review, persist-credentials: false }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, package-manager-cache: false }
+      - uses: actions/download-artifact@v8
+        with: { path: got }
+      - run: node config/scripts/trim-review/relay-mem/judge.mjs got
