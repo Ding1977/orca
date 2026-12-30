@@ -41,6 +41,7 @@ class Stub(BaseHTTPRequestHandler):
         if b'fixture-code' in data:
             self.server.events.append('exchange')
             answer=dict(access_token='fixture-new-Nu',refresh_token='fixture-refresh-Nu',token_type='Bearer',expires_in=3600)
+        if 'fetchLicenses' in self.path:answer=dict(licenses=[dict(licenseType='FREE',licenseLocation='global',name='fixture',type='FREE')])
         if 'userinfo' in self.path:answer=dict(email='N@example.invalid',sub='1234567890',id='1234567890')
 
         for i in ids:
@@ -61,8 +62,8 @@ class Stub(BaseHTTPRequestHandler):
                             self.server.barrier=None
                             self.server.overlap=True
         if 'retrieveUserQuotaSummary' in self.path:answer=dict(groups=[dict(id='fixture',name='Fixture',buckets=[dict(id='fixture-5h',name='Fixture',window='5h',remainingFraction=0.5,resetTime='2035-01-01T00:00:00Z')])])
-        if 'loadCodeAssist' in self.path:answer=dict(cloudaicompanionProject='fixture',currentTier=dict(id='free-tier'))
-        if 'fetchAvailableModels' in self.path:answer=dict(models={'fixture':dict(displayName='Fixture',quotaInfo=dict(remainingFraction=0.5,resetTime='2035-01-01T00:00:00Z'))})
+        if 'loadCodeAssist' in self.path:answer=dict(cloudaicompanionProject='fixture',currentTier=dict(id='free-tier',name='Free'),paidTier=dict(id='free-tier',name='Free'),userTier=dict(id='free-tier',name='Free'),allowedTiers=[dict(id='free-tier',isDefault=True)])
+        if 'fetchAvailableModels' in self.path:answer=dict(defaultModelId='gemini-3-flash',models={model:dict(displayName='Fixture',model=model,modelId=model,isRecommended=True,quotaInfo=dict(remainingFraction=0.5,resetTime='2035-01-01T00:00:00Z')) for model in ['gemini-3-flash','gemini-3-pro-high','gemini-3.1-pro-high','gemini-3.5-flash']})
         body=json.dumps(answer).encode()
         self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
     do_GET=do_POST
@@ -151,7 +152,7 @@ def console(args,e,work,info,logout):
     threading.Thread(target=drain,daemon=True).start()
     try:
         time.sleep(1.4)
-        send(b'\r');time.sleep(.8)
+        time.sleep(.6)
         send(b'/logout' if logout else b'hello');time.sleep(.25);send(b'\r');info.append('sent')
         time.sleep(2)
         send(b'\x03');time.sleep(.15);send(b'\x03')
@@ -174,6 +175,8 @@ def probe(case,slot,repeat,s):
         g=a.parent;e['GEMINI_HOME']=str(g)
         if slot=='l':e['AGY_UNIFIED_LOGIN']='false'
     a.mkdir(parents=True)
+    (a/'cache').mkdir()
+    (a/'cache/onboarding.json').write_text(json.dumps(dict(onboardingComplete=True,consumerOnboardingComplete=True,enterpriseOnboardingComplete=True)))
     (a/'settings.json').write_text(json.dumps(dict(trustedWorkspaces=[str(work)])))
     (a/'installation_id').write_text('11111111-2222-4333-8444-555555555555')
     file=a/('antigravity-oauth-token'+('-unified' if slot=='u' else ''))
@@ -187,7 +190,7 @@ def probe(case,slot,repeat,s):
     elif case=='headless':args+=['-p','hello']
     elif case=='logout':args+=['logout']
     elif case not in ('tty','slash'):args+=['usage','--output-format','json']
-    s.events=[];info=[];out=b''
+    s.events=[];s.slot=slot;s.rep=repeat;info=[];out=b''
     try:
         if case=='acp':out=acp(args,e,work,info)
         elif case in ('tty','slash'):out=console(args,e,work,info,case=='slash')
@@ -202,6 +205,8 @@ def probe(case,slot,repeat,s):
         info.append(' '.join(x.decode() for x in re.findall(rb'[a-z_]+',clean) if x in vocab)[:460])
 
     words=['unknown','flag','unsupported','trust','welcome','login','log out','logout','signed','error','failed','hello','code','authorize','permission','model','remaining_fraction','0.5','sign in','continue','browser','theme','enter','authenticate']
+    if case in ('tty','slash'):
+        info.append('history' if (a/'history.jsonl').exists() and b'hello' in (a/'history.jsonl').read_bytes() else 'no-history')
     print(json.dumps(dict(case=case,slot=slot,repeat=repeat,wire=sorted(set(s.events)),same=before==after,marker=marker.exists()==(slot=='u'),info=info,words=[w for w in words if w.encode() in out.lower()],size=len(out),file=file.exists(),saved=[i for i in ids if file.exists() and ('fixture-new-'+i).encode() in file.read_bytes()],dialogs=dialogs.copy())))
     dialogs.clear()
 dialogs=[]
@@ -219,7 +224,7 @@ def matrix():
         try:
             for repeat in [1,2]:
                 for slot in 'lu':
-                    for case in ['control','acp','headless','login','tty','slash']:
+                    for case in ['control','usage','expired','main','main-expired','acp','headless','login','logout','tty','slash']:
                         probe(case,slot,repeat,s)
         finally:
             s.shutdown()
