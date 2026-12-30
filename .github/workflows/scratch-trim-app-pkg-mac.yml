@@ -7,7 +7,6 @@ on:
 permissions: { contents: read }
 env:
   {
-    REF: d7df6c0d91819e5e0b65a8f66959afa0ad3471f8,
     CSC_IDENTITY_AUTO_DISCOVERY: 'false',
     ORCA_BACKGROUND_LAUNCH: '1',
     NODE_OPTIONS: --max-old-space-size=4096
@@ -17,48 +16,60 @@ jobs:
     strategy:
       {
         fail-fast: false,
-        max-parallel: 1,
+        max-parallel: 2,
         matrix:
           {
             include:
               [
                 {
+                  os: macos-15,
+                  arch: arm64,
+                  up: ARM64,
+                  dir: mac-arm64,
+                  version: 1.4.327-adhoc.202612290108,
+                  ref: 3c5987f425d04f199a1d10521d35f912c30dcde2
+                },
+                {
                   os: macos-15-intel,
                   arch: x64,
                   up: X64-a,
                   dir: mac,
-                  version: 1.4.327-adhoc.202612290106
+                  version: 1.4.327-adhoc.202612290106,
+                  ref: 45ce38a741bb206d159c4b44560d47f4a82e2e94
                 },
                 {
                   os: macos-15-intel,
                   arch: x64,
                   up: X64-b,
                   dir: mac,
-                  version: 1.4.327-adhoc.202612290107
+                  version: 1.4.327-adhoc.202612290107,
+                  ref: 45ce38a741bb206d159c4b44560d47f4a82e2e94
                 },
                 {
                   os: macos-15,
                   arch: arm64,
                   up: ARM64-a,
                   dir: mac-arm64,
-                  version: 1.4.327-adhoc.202612290106
+                  version: 1.4.327-adhoc.202612290106,
+                  ref: 45ce38a741bb206d159c4b44560d47f4a82e2e94
                 },
                 {
                   os: macos-15,
                   arch: arm64,
                   up: ARM64-b,
                   dir: mac-arm64,
-                  version: 1.4.327-adhoc.202612290107
+                  version: 1.4.327-adhoc.202612290107,
+                  ref: 45ce38a741bb206d159c4b44560d47f4a82e2e94
                 }
               ]
           }
       }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
-    env: { ORCA_LOCAL_BUILD_VERSION: '${{ matrix.version }}' }
+    env: { ORCA_LOCAL_BUILD_VERSION: '${{ matrix.version }}', REF: '${{ matrix.ref }}' }
     steps:
       - uses: actions/checkout@v6
-        with: { ref: '${{ env.REF }}', persist-credentials: false }
+        with: { ref: '${{ matrix.ref }}', persist-credentials: false }
       - name: Make a throwaway signing certificate
         run: |
           set -euo pipefail

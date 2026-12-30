@@ -7,7 +7,11 @@ on:
 permissions: { contents: read }
 jobs:
   relay:
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm] } }
+    strategy:
+      {
+        fail-fast: false,
+        matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm, windows-2025, windows-11-arm] }
+      }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -15,5 +19,10 @@ jobs:
         with: { sparse-checkout: config/scripts/trim-review/relay, persist-credentials: false }
       - uses: actions/setup-node@v6
         with: { node-version: 24, package-manager-cache: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: 1.5.0, no-cache: true }
       - run: node config/scripts/trim-review/relay/all.mjs
+        env: { TMPDIR: '${{ runner.temp }}' }
+      - if: ${{ !cancelled() }}
+        run: bun config/scripts/trim-review/relay/all.mjs
         env: { TMPDIR: '${{ runner.temp }}' }

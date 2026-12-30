@@ -1,0 +1,60 @@
+# SCRATCH, never merged: rules in config/scripts/trim-review/app/CHAT.md, "Server"
+name: Scratch trim server
+on:
+  push:
+    branches: [nwparker/scratch-trim-review]
+    paths: [config/scripts/trim-review/app/server.mjs]
+permissions: { contents: read }
+env:
+  {
+    FIX: 4dead4678164cf0dcf9ef0a72dbc3434cdc15c85,
+    MAIN: de4e48f060c2cbd54caf90e8a64406eea8a034f3,
+    ORCA_TELEMETRY_DISABLED: '1',
+    DO_NOT_TRACK: '1'
+  }
+jobs:
+  server:
+    strategy: { fail-fast: false, matrix: { runtime: [bun, node] } }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env: { ORCA_BACKGROUND_LAUNCH: '1', RUNTIME: '${{ matrix.runtime }}' }
+    steps:
+      - uses: actions/checkout@v6
+        with: { ref: '${{ env.FIX }}', fetch-depth: 0, persist-credentials: false }
+      - uses: ./.github/actions/install-node-dependencies
+      - name: Build both servers
+        run: |
+          set -euo pipefail
+          for v in fix main; do
+            if [ $v = main ]; then git checkout -q --detach $MAIN; pnpm install --frozen-lockfile; fi
+            node config/scripts/build/mobile-web-app/write-placeholder-mobile-web-bundle.mjs || true
+            D=$RUNNER_TEMP/$v; mkdir -p $D
+            if [ $RUNTIME = bun ]; then
+              for h in terminal-host sidecar; do node config/scripts/native-build/build-orca-$h.mjs --glibc-floor=server; done
+              pnpm build:orcad:bun; mv out/orcad-bun $D/
+              jq -n --arg v $v --arg a $D/orcad-bun/orcad '{($v): [$a]}' > $D.json
+            else
+              pnpm build:orcad; ls out out/orcad | head -60; mv out/orcad $D/; [ -d out/runtimes ] && mv out/runtimes $D/
+              n=$(find $D -type f -name node -perm -u+x | head -1)
+              jq -n --arg v $v --arg n "$n" --arg a $D/orcad/orcad-server.js '{($v): [$n, $a]}' > $D.json
+            fi
+          done
+          jq -cs add $RUNNER_TEMP/fix.json $RUNNER_TEMP/main.json | tee $RUNNER_TEMP/servers.json
+      - uses: actions/checkout@v6
+        with:
+          { path: lab, sparse-checkout: config/scripts/trim-review/app, persist-credentials: false }
+      - name: Run
+        run: |
+          set -euo pipefail
+          export SERVERS=$(cat $RUNNER_TEMP/servers.json)
+          TMPDIR=/tmp node lab/config/scripts/trim-review/app/server.mjs $RUNNER_TEMP/out "1 2 3" fix=fix,fix main=main,main oldservice=main,fix newservice=fix,main | tee r.txt
+          for k in fix main oldservice newservice; do n=$(grep -c "^PASS.*-s-$k\"" r.txt || true); echo "$k: $n of 3"; [ $k = main ] || [ $n = 3 ] || touch bad; done
+          [ ! -e bad ]
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          {
+            name: 'server-${{ matrix.runtime }}',
+            path: '${{ runner.temp }}/out',
+            retention-days: 14
+          }

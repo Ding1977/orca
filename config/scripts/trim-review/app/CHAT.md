@@ -62,3 +62,21 @@ the run, one arm64 Mac:
 - chatfix, rounds 91 to 99: the same rule as before.
 - chatmix (old service, new app), rounds 91 to 99: the same rule as before.
 - chatold (new service, old app without the fix), rounds 91 to 99: the same rule as chatfix.
+
+Rounds 91 to 99 (52632903921) were cancelled by hand before their end, because the code changed; they are not read and count for nothing.
+
+Final version (3c5987f425d04f199a1d10521d35f912c30dcde2, version ...0108, on main de4e48f060c). Service: no empty write; the wait ends when the
+socket has passed on the chat's own last piece. App: a chat whose attach timed out at launch already stands behind the others in its first
+retry. Written before the run, one arm64 Mac, rounds 121 to 129, all three with the rules above unchanged: chatfix; chatmix (old service, new
+app); chatold (new service, old app without the fix, same rule as chatfix).
+
+## Server
+
+`server.mjs`, ubuntu x64: a real server without a window (orcad), its own terminal service, three terminals that print without pause, one chat
+that has answered and one whose agent is at work. The server is stopped and started again. fix: 4dead467816 twice; main: de4e48f060c twice;
+oldservice: main, then fix; newservice: fix, then main. Three rounds each, for the Bun server and for the Node server. Written before the CI run,
+after tries on a local machine (Bun, all four kinds; no attach timed out there, on main either).
+
+PASS for a session: the same service process runs before and after; the three terminals go on printing; the chat is done within 180 s; no
+relayAttach timed out; no step of the agent is missing in the chat; a message sent afterwards is answered. The fix passes if all sessions of
+fix, oldservice and newservice pass. main is there to compare. Where main never times out, this shows only that the fix does no harm there.

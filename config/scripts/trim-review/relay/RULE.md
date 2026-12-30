@@ -5,6 +5,7 @@ without pause, with a client that reads at a given speed. `main.mjs` and `fix.mj
 `provider-relay-attachment.ts` (main 3c39d509904, fix a594b2759c4). 5 runs each, in turn, Node 24. Written before the first run:
 
 PASS, on each system:
+
 - every chat attaches; `wrong` is 0 (no line missing, repeated or out of order), also in `cut`: the client goes away in the middle of
   a replay and a second one goes on from the last line the first got;
 - median over the runs of the longest gap in another terminal's output (`liveGap`) and of a typed key's longest wait (`echoMax`): at
@@ -12,3 +13,6 @@ PASS, on each system:
 - largest amount waiting in the socket (`peakSocketKB`): at most main plus 32 KB per chat, also with a client that stopped reading.
 
 Read: run 52631108252, first run: PASS on Linux x64, Linux arm64, Windows x64 and Windows arm64.
+
+Final code (4dead467816, main de4e48f060c): no empty write any more; the wait ends when the socket has passed on the relay's own last piece. Same
+rule, once on each system, on Node 24 and on Bun 1.5.0, each judged alone. Written before the run.
